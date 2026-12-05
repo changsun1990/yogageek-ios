@@ -22,8 +22,14 @@ class UserService {
         stopListening()
         listener = db.collection(collectionName).document(userId)
             .addSnapshotListener { snapshot, error in
-                guard let data = snapshot?.data() else {
-                    onChange(nil)
+                // Only a profile the server confirms is missing counts as a first sign-in; an error
+                // (as after signing out) or an offline cache miss would get a real profile overwritten
+                guard let snapshot else {
+                    print("[UserService] Profile listener failed: \(error?.localizedDescription ?? "unknown error")")
+                    return
+                }
+                guard let data = snapshot.data() else {
+                    if !snapshot.metadata.isFromCache { onChange(nil) }
                     return
                 }
                 let profile = UserService.parseProfile(from: data, id: userId)

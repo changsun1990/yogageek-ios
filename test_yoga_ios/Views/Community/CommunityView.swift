@@ -19,13 +19,25 @@ struct CommunityView: View {
     @State private var selectedPost: CommunityPost?
     @State private var showingAllDiscussions = false
     @State private var showingAllSequences = false
+    @State private var premiumAction: PremiumAction?
+
+    private var subscription: SubscriptionService { .shared }
+
+    /// Opening a community sequence is part of Premium; after subscribing it opens right away
+    private func open(_ sequence: SharedSequence) {
+        if subscription.isPremium {
+            selectedSequence = sequence
+        } else {
+            premiumAction = PremiumAction { selectedSequence = sequence }
+        }
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
                     // Share your sequence section
-                    if !sequenceViewModel.sequences.isEmpty {
+                    if subscription.isPremium && !sequenceViewModel.sequences.isEmpty {
                         shareSection
                     }
 
@@ -41,7 +53,7 @@ struct CommunityView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        if !sequenceViewModel.sequences.isEmpty {
+                        if subscription.isPremium && !sequenceViewModel.sequences.isEmpty {
                             Button {
                                 // Show sequence picker to share
                                 if let firstSequence = sequenceViewModel.sequences.first {
@@ -117,6 +129,7 @@ struct CommunityView: View {
                     }
                 )
             }
+            .paywallSheet(for: $premiumAction)
             .sheet(isPresented: $showingAllSequences) {
                 AllSequencesView(
                     sequences: communityViewModel.sharedSequences,
@@ -124,7 +137,7 @@ struct CommunityView: View {
                     onSelectSequence: { sequence in
                         showingAllSequences = false
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                            selectedSequence = sequence
+                            open(sequence)
                         }
                     },
                     onLike: { communityViewModel.toggleLike(sequenceId: $0.id, userProfile: userProfile) },
@@ -229,6 +242,10 @@ struct CommunityView: View {
                         .foregroundStyle(.secondary)
                 }
 
+                if !subscription.isPremium {
+                    PremiumBadge()
+                }
+
                 Spacer()
 
                 if communityViewModel.sharedSequences.count > 5 {
@@ -256,7 +273,7 @@ struct CommunityView: View {
                             sequence: sequence,
                             isLiked: userProfile.likedSequenceIds.contains(sequence.id),
                             isSaved: userProfile.savedSequenceIds.contains(sequence.id),
-                            onTap: { selectedSequence = sequence },
+                            onTap: { open(sequence) },
                             onLike: { communityViewModel.toggleLike(sequenceId: sequence.id, userProfile: userProfile) },
                             onSave: { communityViewModel.toggleSave(sequenceId: sequence.id, userProfile: userProfile) }
                         )

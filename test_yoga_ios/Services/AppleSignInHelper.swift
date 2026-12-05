@@ -14,6 +14,7 @@ struct AppleSignInResult {
     let rawNonce: String
     let fullName: PersonNameComponents?
     let email: String?
+    let authorizationCode: String?
 }
 
 @MainActor
@@ -73,7 +74,8 @@ extension AppleSignInHelper: ASAuthorizationControllerDelegate {
             idToken: idTokenString,
             rawNonce: nonce,
             fullName: appleIDCredential.fullName,
-            email: appleIDCredential.email
+            email: appleIDCredential.email,
+            authorizationCode: appleIDCredential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
         )
         continuation?.resume(returning: result)
         continuation = nil
@@ -81,7 +83,7 @@ extension AppleSignInHelper: ASAuthorizationControllerDelegate {
 
     func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
         if (error as NSError).code == ASAuthorizationError.canceled.rawValue {
-            continuation?.resume(throwing: AuthError.unknown("Sign in was cancelled"))
+            continuation?.resume(throwing: AuthError.cancelled)
         } else {
             continuation?.resume(throwing: AuthError.unknown(error.localizedDescription))
         }

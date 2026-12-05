@@ -2,8 +2,10 @@ const crypto = require("crypto");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const logger = require("firebase-functions/logger");
 const { initializeApp } = require("firebase-admin/app");
+const { getAuth } = require("firebase-admin/auth");
 const { getStorage } = require("firebase-admin/storage");
 const { TextToSpeechClient } = require("@google-cloud/text-to-speech");
+const { deleteUserData } = require("./accountDeletion");
 
 initializeApp();
 const textToSpeech = new TextToSpeechClient();
@@ -46,6 +48,32 @@ exports.synthesizeSpeech = onCall(
       return null;
     });
     return { urls };
+  },
+);
+
+/**
+ * Permanently deletes the signed-in user's account: everything they saved, then their sign-in.
+ * The data goes first, so a failure leaves an account that can try again, never data without an account.
+ */
+exports.deleteAccount = onCall(
+  { enforceAppCheck: true, maxInstances: 5, memory: "256MiB", timeoutSeconds: 120 },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError("unauthenticated", "Sign in to delete your account.");
+    }
+
+    const uid = request.auth.uid;
+    try {
+      await deleteUserData(uid);
+      await getAuth().deleteUser(uid).catch((error) => {
+        if (error.code !== "auth/user-not-found") throw error; // gone already from an earlier try
+      });
+    } catch (error) {
+      logger.error("Account deletion failed", { uid, error: error.message });
+      throw new HttpsError("internal", "Your account couldn't be fully deleted. Please try again.");
+    }
+    logger.info("Account deleted", { uid });
+    return { deleted: true };
   },
 );
 

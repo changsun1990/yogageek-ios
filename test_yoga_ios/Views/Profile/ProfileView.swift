@@ -7,6 +7,7 @@
 
 import SwiftUI
 import FirebaseAuth
+import StoreKit
 
 // MARK: - Profile View
 
@@ -26,11 +27,44 @@ struct ProfileView: View {
     @State private var showingCommentedDiscussions = false
     @State private var showingSharedSequences = false
     @State private var showingSignOutConfirmation = false
+    @State private var showingDeleteAccountConfirmation = false
+    @State private var isDeletingAccount = false
+    @State private var showingDeleteAccountError = false
     @State private var showingAbout = false
+    @State private var showingPaywall = false
+    @State private var showingManageSubscription = false
+
+    private var subscription: SubscriptionService { .shared }
 
     enum ActivityTab: String, CaseIterable {
         case sequences = "Sequences"
         case discussions = "Discussions"
+    }
+
+    private var deleteAccountMessage: String {
+        let message = "This permanently deletes your account, your profile and sequences, and everything you've shared, posted or commented in the community. This can't be undone."
+        var parts = [message]
+        // App Review requires telling subscribers that deleting the account doesn't stop billing
+        if subscription.isPremium {
+            parts.append("This doesn't cancel YogaGeek Premium. To stop being charged, cancel it in Settings → your name → Subscriptions.")
+        }
+        if authViewModel?.currentUser?.providerData.contains(where: { $0.providerID == "apple.com" }) ?? false {
+            parts.append("You'll be asked to confirm with your Apple ID.")
+        }
+        return parts.joined(separator: "\n\n")
+    }
+
+    private func deleteAccount() {
+        guard let authViewModel else { return }
+        isDeletingAccount = true
+        Task {
+            let deleted = await authViewModel.deleteAccount()
+            isDeletingAccount = false
+            // On success the app returns to the sign-in screen; a cancelled Apple prompt leaves no message
+            if !deleted && authViewModel.errorMessage != nil {
+                showingDeleteAccountError = true
+            }
+        }
     }
 
     private var mySharedSequences: [SharedSequence] {
@@ -47,6 +81,9 @@ struct ProfileView: View {
 
                     // Stats
                     statsSection
+
+                    // Subscription
+                    premiumSection
 
                     // Community Activity section
                     communityActivitySection
@@ -92,6 +129,12 @@ struct ProfileView: View {
                             } label: {
                                 Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
                             }
+
+                            Button(role: .destructive) {
+                                showingDeleteAccountConfirmation = true
+                            } label: {
+                                Label("Delete Account", systemImage: "trash")
+                            }
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle")
@@ -106,12 +149,40 @@ struct ProfileView: View {
             } message: {
                 Text("Are you sure you want to sign out?")
             }
+            .alert("Delete Account?", isPresented: $showingDeleteAccountConfirmation) {
+                Button("Cancel", role: .cancel) {}
+                Button("Delete Account", role: .destructive) {
+                    deleteAccount()
+                }
+            } message: {
+                Text(deleteAccountMessage)
+            }
+            .alert("Couldn't Delete Account", isPresented: $showingDeleteAccountError) {
+                Button("OK") { authViewModel?.clearError() }
+            } message: {
+                Text(authViewModel?.errorMessage ?? "Please try again.")
+            }
+            .overlay {
+                if isDeletingAccount {
+                    ZStack {
+                        Color.black.opacity(0.3).ignoresSafeArea()
+                        ProgressView("Deleting account…")
+                            .padding(24)
+                            .background(.regularMaterial)
+                            .clipShape(RoundedRectangle(cornerRadius: 16))
+                    }
+                }
+            }
             .sheet(isPresented: $showingEditProfile) {
                 EditProfileView(userProfile: userProfile, authViewModel: authViewModel)
             }
             .sheet(isPresented: $showingAbout) {
                 AboutView()
             }
+            .sheet(isPresented: $showingPaywall) {
+                PaywallView()
+            }
+            .manageSubscriptionsSheet(isPresented: $showingManageSubscription)
             .sheet(isPresented: $showingLikedSequences) {
                 ActivityDetailView(
                     title: "Liked Sequences",
@@ -239,6 +310,42 @@ struct ProfileView: View {
                 label: "Practice"
             )
         }
+    }
+
+    private var premiumSection: some View {
+        HStack(spacing: 14) {
+            Image(systemName: subscription.isPremium ? "checkmark.seal.fill" : "sparkles")
+                .font(.title2)
+                .foregroundStyle(Color.yogaPrimary)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("YogaGeek Premium")
+                    .font(.yogaHeadline())
+                Text(subscription.isPremium ? "Active" : "Build sequences and practice community sequences")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer()
+
+            Button {
+                if subscription.isPremium {
+                    showingManageSubscription = true
+                } else {
+                    showingPaywall = true
+                }
+            } label: {
+                Text(subscription.isPremium ? "Manage" : subscription.isEligibleForFreeTrial ? "Try Free" : "Subscribe")
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Color.yogaPrimary)
+        }
+        .padding()
+        .background(Color.yogaCardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 
     private var communityActivitySection: some View {
@@ -1037,7 +1144,7 @@ struct AboutView: View {
 
                     // Additional info rows
                     VStack(spacing: 0) {
-                        InfoRow(label: "Developer", value: "Chang Sun")
+                        InfoRow(label: "Developer", value: "YogaGeek LLC")
                         Divider().padding(.leading, 16)
                         InfoRow(label: "Website", value: "yogatechie.com")
                         Divider().padding(.leading, 16)
@@ -1045,6 +1152,10 @@ struct AboutView: View {
                     }
                     .background(Color.yogaCardBackground)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                    Text("© 2026 YogaGeek LLC. All rights reserved.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
                 .padding()
             }

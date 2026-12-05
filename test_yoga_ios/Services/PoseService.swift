@@ -25,7 +25,8 @@ class PoseService {
             let pronunciationAudioURL = data["pronunciationAudioURL"] as? String ?? ""
             let description = data["description"] as? String ?? ""
             let benefit = data["benefit"] as? String ?? ""
-            let muscleGroup = data["muscleGroup"] as? String ?? ""
+            // Stored as a list of muscles, or as text in older poses
+            let muscleGroup = (data["muscleGroup"] as? [String])?.joined(separator: ", ") ?? data["muscleGroup"] as? String ?? ""
             let categories = data["category"] as? [String] ?? ["Standing"]
             let difficultyString = data["difficulty"] as? String ?? "beginner"
             let sampleCues = data["sampleCues"] as? [String] ?? []

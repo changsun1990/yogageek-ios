@@ -32,8 +32,8 @@ SAMPLE_NAMES = ['Tadasana', 'Adho Mukha Svanasana', 'Virabhadrasana II', 'Paschi
 CONNECTORS = {'or', 'in', 'with'}
 ENGLISH = {
     'a', 'b', 'c', 'd', 'i', 'ii', 'iii', 'l', 'n', 'ankle', 'arms', 'block', 'blocks', 'bolster',
-    'crunches', 'flow', 'flying', 'forehead', 'funky', 'legs', 'on', 'only', 'prep', 'preparatory',
-    'shape', 'split', 'stretch', 'tiptoes', 'under', 'variation',
+    'crunches', 'flow', 'flying', 'forearm', 'forehead', 'funky', 'legs', 'on', 'only', 'prep', 'preparatory',
+    'shape', 'split', 'stretch', 'supported', 'tiptoes', 'under', 'variation',
 }
 
 # Sounds used in the respellings ("tah-DAH-sah-nah") and their IPA, longest first.
@@ -117,12 +117,20 @@ SPOKEN_SPELLINGS = {
     'upavistha': 'Upavishtha', 'padangusthasana': 'Padangushthasana', 'pristhasana': 'Prishthasana',
     'astavakrasana': 'Ashtavakrasana', 'vrksasana': 'Vrikshasana', 'vrischika': 'Vrishchika',
     'vrischikasana': 'Vrishchikasana', 'sucirandhrasana': 'Suchirandhrasana',
-    'camatkarasana': 'Chamatkarasana', 'parivrtta': 'Paree vrittah', 'parivrtti': 'Paree vrittee',
+    'camatkarasana': 'Chamatkarasana',
 }
+
+# Exact sounds (IPA) for words no spelling gets these voices to stress right, sent along with the text:
+# Parivrtta is "puh-REE-vri-tuh", not "PAR-ee" or "VRIT"
+CUSTOM_PRONUNCIATIONS = {'Parivrtta': 'pəˈɹivɹɪtə', 'Parivrtti': 'pəˈɹivɹɪti'}
 
 
 def spoken_text(pose):
     return ' '.join(SPOKEN_SPELLINGS.get(w.lower(), w) for w in spoken_name(pose).split())
+
+
+def custom_pronunciations(text):
+    return {word: ipa for word, ipa in CUSTOM_PRONUNCIATIONS.items() if word in text.split()}
 
 
 def uses_phonemes(voice):
@@ -136,9 +144,14 @@ def tts_session():
     return AuthorizedSession(creds)
 
 
-def synthesize(session, voice, text=None, ssml_text=None):
+def synthesize(session, voice, text=None, ssml_text=None, pronunciations=None):
+    request = {'ssml': ssml_text} if ssml_text else {'text': text}
+    if pronunciations:
+        request['customPronunciations'] = {'pronunciations': [
+            {'phrase': word, 'phoneticEncoding': 'PHONETIC_ENCODING_IPA', 'pronunciation': ipa}
+            for word, ipa in pronunciations.items()]}
     response = session.post(f'{TTS_URL}/text:synthesize', timeout=60, json={
-        'input': {'ssml': ssml_text} if ssml_text else {'text': text},
+        'input': request,
         'voice': {'languageCode': '-'.join(voice.split('-')[:2]), 'name': voice},
         'audioConfig': {'audioEncoding': 'MP3', 'speakingRate': 0.9},
     })
@@ -204,6 +217,9 @@ def generate(voice):
         else:
             request = {'text': spoken_text(pose)}
         recipe = f"{voice}|{next(iter(request.values()))}"
+        if pronunciations := custom_pronunciations(request.get('text', '')):
+            request['pronunciations'] = pronunciations
+            recipe += '|' + json.dumps(pronunciations, ensure_ascii=False)
         if manifest.get(pose['id']) == recipe and os.path.exists(path):
             continue
 

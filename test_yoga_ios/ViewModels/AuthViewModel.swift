@@ -17,6 +17,8 @@ class AuthViewModel {
     var errorMessage: String?
 
     private nonisolated(unsafe) var authStateHandle: AuthStateDidChangeListenerHandle?
+    /// Sign up opens the main screen itself, once the new account has its name
+    private var isCreatingAccount = false
 
     init() {
         setupAuthStateListener()
@@ -25,8 +27,9 @@ class AuthViewModel {
     private func setupAuthStateListener() {
         authStateHandle = AuthService.shared.addAuthStateListener { [weak self] user in
             Task { @MainActor in
-                self?.currentUser = user
-                self?.isSignedIn = user != nil
+                guard let self, !self.isCreatingAccount else { return }
+                self.currentUser = user
+                self.isSignedIn = user != nil
             }
         }
     }
@@ -36,11 +39,14 @@ class AuthViewModel {
     func signUp(email: String, password: String, displayName: String) async {
         isLoading = true
         errorMessage = nil
+        isCreatingAccount = true
+        defer { isCreatingAccount = false }
 
         do {
             let user = try await AuthService.shared.signUp(email: email, password: password)
             if !displayName.isEmpty {
-                try await AuthService.shared.updateDisplayName(displayName)
+                // The account is already created, so it opens even if saving the name fails
+                try? await AuthService.shared.updateDisplayName(displayName)
             }
             currentUser = user
             isSignedIn = true
@@ -123,6 +129,33 @@ class AuthViewModel {
             isSignedIn = false
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: - Delete Account
+
+    /// Returns whether the account was deleted; if it wasn't, errorMessage says why (unless the user cancelled)
+    func deleteAccount() async -> Bool {
+        isLoading = true
+        errorMessage = nil
+
+        do {
+            try await AuthService.shared.deleteAccount()
+            currentUser = nil
+            isSignedIn = false
+            isLoading = false
+            return true
+        } catch AuthError.cancelled {
+            isLoading = false
+            return false
+        } catch let error as AuthError {
+            errorMessage = error.errorDescription
+            isLoading = false
+            return false
+        } catch {
+            errorMessage = error.localizedDescription
+            isLoading = false
+            return false
         }
     }
 

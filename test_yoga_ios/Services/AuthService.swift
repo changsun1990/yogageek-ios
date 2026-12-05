@@ -7,6 +7,7 @@
 
 import AuthenticationServices
 import Foundation
+import FirebaseAppCheck
 import FirebaseAuth
 import FirebaseCore
 import GoogleSignIn
@@ -18,6 +19,7 @@ enum AuthError: LocalizedError {
     case wrongPassword
     case userNotFound
     case networkError
+    case cancelled
     case unknown(String)
 
     var errorDescription: String? {
@@ -34,6 +36,8 @@ enum AuthError: LocalizedError {
             return "No account found with this email. Please sign up."
         case .networkError:
             return "Network error. Please check your connection."
+        case .cancelled:
+            return "Sign in was cancelled"
         case .unknown(let message):
             return message
         }
@@ -42,6 +46,7 @@ enum AuthError: LocalizedError {
 
 class AuthService {
     static let shared = AuthService()
+    private static let deleteAccountEndpoint = URL(string: "https://us-central1-yogageek.cloudfunctions.net/deleteAccount")!
 
     private init() {}
 
@@ -145,6 +150,52 @@ class AuthService {
     func signOut() throws {
         GIDSignIn.sharedInstance.signOut()
         try Auth.auth().signOut()
+    }
+
+    // MARK: - Delete Account
+
+    /// Permanently deletes the account and everything saved with it (done by the deleteAccount
+    /// Cloud Function), then signs out
+    @MainActor
+    func deleteAccount() async throws {
+        guard let user = currentUser else { return }
+
+        // Apple requires revoking the app's access to an Apple ID when its account is deleted,
+        // which takes a fresh authorization from Apple
+        if user.providerData.contains(where: { $0.providerID == "apple.com" }) {
+            let appleResult = try await AppleSignInHelper().signIn()
+            if let code = appleResult.authorizationCode {
+                do {
+                    try await Auth.auth().revokeToken(withAuthorizationCode: code)
+                } catch {
+                    // Not a reason to keep the account; the data and sign-in are still deleted
+                    print("[AuthService] Apple token revocation failed: \(error)")
+                }
+            }
+        }
+
+        var request = URLRequest(url: Self.deleteAccountEndpoint, timeoutInterval: 120)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(try await user.getIDToken())", forHTTPHeaderField: "Authorization")
+        if let appCheckToken = try? await AppCheck.appCheck().token(forcingRefresh: false) {
+            request.setValue(appCheckToken.token, forHTTPHeaderField: "X-Firebase-AppCheck")
+        }
+        // Callable functions take {"data": ...}
+        request.httpBody = Data(#"{"data":{}}"#.utf8)
+
+        let data: Data, response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch {
+            throw AuthError.networkError
+        }
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            print("[AuthService] deleteAccount failed: \(String(decoding: data, as: UTF8.self))")
+            throw AuthError.unknown("Your account couldn't be deleted. Please try again.")
+        }
+
+        try signOut()
     }
 
     // MARK: - Password Reset

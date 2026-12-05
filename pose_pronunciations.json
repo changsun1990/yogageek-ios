@@ -36,12 +36,6 @@
     "pronunciation": "AR-dah boo-jahn-GAH-sah-nah"
   },
   {
-    "id": "baby-crane-pose-(l-sit-variation)",
-    "nameEnglish": "Baby Crane Pose (L-Sit Variation)",
-    "nameSanskrit": "Bala Bakasana Dandasana Vinyasa",
-    "pronunciation": "BAH-lah bah-KAH-sah-nah dahn-DAH-sah-nah vin-YAH-sah"
-  },
-  {
     "id": "baby-crow-pose",
     "nameEnglish": "Baby Crow Pose",
     "nameSanskrit": "Bala Kakasana",
@@ -64,6 +58,12 @@
     "nameEnglish": "Banana Pose",
     "nameSanskrit": "Banasana",
     "pronunciation": "bah-NAH-sah-nah"
+  },
+  {
+    "id": "bent-knee-caterpillar-pose",
+    "nameEnglish": "Bent-Knee Caterpillar Pose",
+    "nameSanskrit": "Paschimottanasana Variation",
+    "pronunciation": "pahsh-chee-moh-tah-NAH-sah-nah"
   },
   {
     "id": "bent-knee-downward-dog",
@@ -138,9 +138,9 @@
     "pronunciation": "AR-dah nah-VAH-sah-nah"
   },
   {
-    "id": "bent-knees-or-knees-splayed-wide-with-soles-of-feet-together-(bound-angle-variation)-if-hamstrings-are-tight.",
-    "nameEnglish": "Bound Angle Pose",
-    "nameSanskrit": "Baddha Konasana (variation)",
+    "id": "butterfly-pose",
+    "nameEnglish": "Bound Angle Pose (Butterfly Pose)",
+    "nameSanskrit": "Baddha Konasana",
     "pronunciation": "BAH-dah koh-NAH-sah-nah"
   },
   {
@@ -174,12 +174,6 @@
     "pronunciation": "BAH-dah JAH-noo sheer-SHAH-sah-nah"
   },
   {
-    "id": "bound-twisted-lizard",
-    "nameEnglish": "Bound Lizard Pose",
-    "nameSanskrit": "Baddha Utthan Pristhasana",
-    "pronunciation": "BAH-dah OOT-tahn prish-TAH-sah-nah"
-  },
-  {
     "id": "lizard-pose-with-bind",
     "nameEnglish": "Bound Lizard Pose",
     "nameSanskrit": "Baddha Utthan Pristhasana",
@@ -198,34 +192,34 @@
     "pronunciation": "BAH-dah pahd-MAH-sah-nah"
   },
   {
-    "id": "bound-marichi's-pose-a",
-    "nameEnglish": "Bound Marichi's Pose A",
-    "nameSanskrit": "Baddha Marichyasana A",
-    "pronunciation": "BAH-dah mah-ree-chee-YAH-sah-nah"
-  },
-  {
     "id": "bound-garland-pose",
     "nameEnglish": "Bound Revolved Garland Pose",
     "nameSanskrit": "Baddha Parivrtta Malasana",
-    "pronunciation": "BAH-dah pah-ree-VRIT-tah mah-LAH-sah-nah"
+    "pronunciation": "BAH-dah pah-REE-vrit-tah mah-LAH-sah-nah"
   },
   {
     "id": "bound-revolved-half-moon",
     "nameEnglish": "Bound Revolved Half Moon Pose",
     "nameSanskrit": "Baddha Parivrtta Ardha Chandrasana",
-    "pronunciation": "BAH-dah pah-ree-VRIT-tah AR-dah chahn-DRAH-sah-nah"
+    "pronunciation": "BAH-dah pah-REE-vrit-tah AR-dah chahn-DRAH-sah-nah"
+  },
+  {
+    "id": "bound-revolved-lotus-pose",
+    "nameEnglish": "Bound Revolved Lotus Pose",
+    "nameSanskrit": "Baddha Parivrtta Padmasana",
+    "pronunciation": "BAH-dah pah-REE-vrit-tah pahd-MAH-sah-nah"
   },
   {
     "id": "bound-revolved-side-angle-pose",
     "nameEnglish": "Bound Revolved Side Angle Pose",
     "nameSanskrit": "Baddha Parivrtta Parsvakonasana",
-    "pronunciation": "BAH-dah pah-ree-VRIT-tah parsh-vah-koh-NAH-sah-nah"
+    "pronunciation": "BAH-dah pah-REE-vrit-tah parsh-vah-koh-NAH-sah-nah"
   },
   {
     "id": "bound-revolved-triangle-pose",
     "nameEnglish": "Bound Revolved Triangle Pose",
     "nameSanskrit": "Parivrtta Baddha Trikonasana",
-    "pronunciation": "pah-ree-VRIT-tah BAH-dah trih-koh-NAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah BAH-dah trih-koh-NAH-sah-nah"
   },
   {
     "id": "bound-side-lunge",
@@ -255,13 +249,7 @@
     "id": "broken-wing-pose",
     "nameEnglish": "Broken/Open Wing Pose",
     "nameSanskrit": "N/A",
-    "pronunciation": ""
-  },
-  {
-    "id": "butterfly-pose",
-    "nameEnglish": "Butterfly Pose",
-    "nameSanskrit": "Baddha Konasana",
-    "pronunciation": "BAH-dah koh-NAH-sah-nah"
+    "pronunciation": null
   },
   {
     "id": "camel-pose",
@@ -345,7 +333,7 @@
     "id": "compass-pose",
     "nameEnglish": "Compass Pose",
     "nameSanskrit": "Parivrtta Surya Yantrasana",
-    "pronunciation": "pah-ree-VRIT-tah SOOR-yah yahn-TRAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah SOOR-yah yahn-TRAH-sah-nah"
   },
   {
     "id": "corpse-pose",
@@ -360,6 +348,12 @@
     "pronunciation": "goh-moo-KAH-sah-nah"
   },
   {
+    "id": "cow-face-eagle-arms",
+    "nameEnglish": "Cow Face with Eagle Arms",
+    "nameSanskrit": "Gomukhasana Garudasana Hasta",
+    "pronunciation": "goh-moo-KAH-sah-nah gah-roo-DAH-sah-nah HAHS-tah"
+  },
+  {
     "id": "crane-pose",
     "nameEnglish": "Crane Pose",
     "nameSanskrit": "Bakasana",
@@ -368,8 +362,8 @@
   {
     "id": "crow-pose",
     "nameEnglish": "Crow Pose",
-    "nameSanskrit": "Bakasana",
-    "pronunciation": "bah-KAH-sah-nah"
+    "nameSanskrit": "Kakasana",
+    "pronunciation": "kah-KAH-sah-nah"
   },
   {
     "id": "dancers-pose",
@@ -408,10 +402,16 @@
     "pronunciation": "AH-doh MOO-kah shvah-NAH-sah-nah"
   },
   {
+    "id": "dynamic-side-lunges",
+    "nameEnglish": "Dynamic Side Lunges",
+    "nameSanskrit": "Utthita Tadasana Skandasana Vinyasa",
+    "pronunciation": "OOT-tee-tah tah-DAH-sah-nah skahn-DAH-sah-nah vin-YAH-sah"
+  },
+  {
     "id": "eagle-arms-only",
     "nameEnglish": "Eagle Arms Only",
-    "nameSanskrit": "Garudasana Arms",
-    "pronunciation": "gah-roo-DAH-sah-nah"
+    "nameSanskrit": "Garudasana Hasta",
+    "pronunciation": "gah-roo-DAH-sah-nah HAHS-tah"
   },
   {
     "id": "eagle-leg-headstand",
@@ -451,7 +451,7 @@
   },
   {
     "id": "easy-pose-with-side-bend",
-    "nameEnglish": "Easy Pose with Side Bend",
+    "nameEnglish": "Easy Pose with Side Bend/Stretch",
     "nameSanskrit": "Sukhasana Parsva Parivartanasana",
     "pronunciation": "soo-KAH-sah-nah PARSH-vah pah-ree-var-tah-NAH-sah-nah"
   },
@@ -459,7 +459,7 @@
     "id": "easy-pose-with-a-twist",
     "nameEnglish": "Easy Pose with a Twist",
     "nameSanskrit": "Parivrtta Sukhasana",
-    "pronunciation": "pah-ree-VRIT-tah soo-KAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah soo-KAH-sah-nah"
   },
   {
     "id": "eight-angle-pose",
@@ -477,7 +477,7 @@
     "id": "exalted-warrior",
     "nameEnglish": "Exalted Warrior",
     "nameSanskrit": "Viparita Parivrtta Virabhadrasana",
-    "pronunciation": "vih-pah-REE-tah pah-ree-VRIT-tah veer-ah-bah-DRAH-sah-nah"
+    "pronunciation": "vih-pah-REE-tah pah-REE-vrit-tah veer-ah-bah-DRAH-sah-nah"
   },
   {
     "id": "hand-to-big-toe-leg-to-the-side",
@@ -513,7 +513,7 @@
     "id": "fallen-triangle",
     "nameEnglish": "Fallen Triangle",
     "nameSanskrit": "Parivrtta Vasisthasana Prasarita Pada (Revolved Side Plank with Extended Leg)",
-    "pronunciation": "pah-ree-VRIT-tah vah-sish-TAH-sah-nah prah-SAH-ree-tah PAH-dah"
+    "pronunciation": "pah-REE-vrit-tah vah-sish-TAH-sah-nah prah-SAH-ree-tah PAH-dah"
   },
   {
     "id": "figure-four-stretch-supine",
@@ -578,8 +578,8 @@
   {
     "id": "forearm-side-plank",
     "nameEnglish": "Forearm Side Plank",
-    "nameSanskrit": "Parsva Phalakasana (Forearm Variation)",
-    "pronunciation": "PARSH-vah pah-lah-KAH-sah-nah"
+    "nameSanskrit": "Vasisthasana on Forearm",
+    "pronunciation": "vah-sish-TAH-sah-nah"
   },
   {
     "id": "forearm-stand-with-straight-legs",
@@ -596,8 +596,8 @@
   {
     "id": "forearm-wheel-pose",
     "nameEnglish": "Forearm Wheel Pose",
-    "nameSanskrit": "Dvi Pada Viparita Dandasana",
-    "pronunciation": "dvee PAH-dah vih-pah-REE-tah dahn-DAH-sah-nah"
+    "nameSanskrit": "Dwi Pada Viparita Dandasana",
+    "pronunciation": "dwee PAH-dah vih-pah-REE-tah dahn-DAH-sah-nah"
   },
   {
     "id": "forward-fold-deer-pose",
@@ -637,7 +637,7 @@
   },
   {
     "id": "full-wheel-pose-(chakrasana)",
-    "nameEnglish": "Full Wheel Pose",
+    "nameEnglish": "Full Wheel Pose (Upward Bow Pose)",
     "nameSanskrit": "Chakrasana or Urdhva Dhanurasana",
     "pronunciation": "chah-KRAH-sah-nah or OORD-vah dah-noo-RAH-sah-nah"
   },
@@ -699,7 +699,7 @@
     "id": "half-bind-revolved-triangle-pose",
     "nameEnglish": "Half Bound Revolved Triangle Pose",
     "nameSanskrit": "Ardha Baddha Parivrtta Trikonasana",
-    "pronunciation": "AR-dah BAH-dah pah-ree-VRIT-tah trih-koh-NAH-sah-nah"
+    "pronunciation": "AR-dah BAH-dah pah-REE-vrit-tah trih-koh-NAH-sah-nah"
   },
   {
     "id": "half-bow-one-leg",
@@ -714,14 +714,8 @@
     "pronunciation": "AR-dah oosh-TRAH-sah-nah EH-kah HAHS-tah"
   },
   {
-    "id": "half-caterpillar-pose",
-    "nameEnglish": "Half Caterpillar Pose",
-    "nameSanskrit": "Ardha Paschimottanasana",
-    "pronunciation": "AR-dah pahsh-chee-moh-tah-NAH-sah-nah"
-  },
-  {
     "id": "half-cow-face-pose",
-    "nameEnglish": "Half Cow Face (Shoelace) Pose",
+    "nameEnglish": "Half Cow Face Pose",
     "nameSanskrit": "Ardha Gomukhasana",
     "pronunciation": "AR-dah goh-moo-KAH-sah-nah"
   },
@@ -757,7 +751,7 @@
   },
   {
     "id": "half-headstand-l-shape",
-    "nameEnglish": "Half Headstand L-Shape (Upward Facing Staff Pose)",
+    "nameEnglish": "Half Headstand L-Shape",
     "nameSanskrit": "Ardha Sirsasana L-shape",
     "pronunciation": "AR-dah sheer-SHAH-sah-nah"
   },
@@ -816,12 +810,6 @@
     "pronunciation": "AR-dah chahn-DRAH-sah-nah"
   },
   {
-    "id": "half-moon-with-sugar-cane",
-    "nameEnglish": "Half Moon with Sugar Cane",
-    "nameSanskrit": "Ardha Chandra Chapasana",
-    "pronunciation": "AR-dah CHAHN-drah chah-PAH-sah-nah"
-  },
-  {
     "id": "half-pigeon-pose",
     "nameEnglish": "Half Pigeon Pose",
     "nameSanskrit": "Ardha Kapotasana",
@@ -841,7 +829,7 @@
   },
   {
     "id": "half-saddle-pose",
-    "nameEnglish": "Half Saddle Pose",
+    "nameEnglish": "Half Reclining Hero Pose (Half Saddle Pose)",
     "nameSanskrit": "Ardha Supta Virasana",
     "pronunciation": "AR-dah SOOP-tah vee-RAH-sah-nah"
   },
@@ -915,13 +903,13 @@
     "id": "half-bound-revolved-wide-legged-forward-fold-ardha-baddha-parivrtta-prasarita-padottanasana",
     "nameEnglish": "Half-Bound Revolved Wide-Legged Forward Fold",
     "nameSanskrit": "Ardha Baddha Parivrtta Prasarita Padottanasana",
-    "pronunciation": "AR-dah BAH-dah pah-ree-VRIT-tah prah-SAH-ree-tah pah-doh-tah-NAH-sah-nah"
+    "pronunciation": "AR-dah BAH-dah pah-REE-vrit-tah prah-SAH-ree-tah pah-doh-tah-NAH-sah-nah"
   },
   {
     "id": "half-forearm-stand-one-leg",
     "nameEnglish": "Half-Forearm Stand",
-    "nameSanskrit": "Ardha Pincha Mayurasana",
-    "pronunciation": "AR-dah PIN-chah mah-yoo-RAH-sah-nah"
+    "nameSanskrit": "Eka Pada Ardha Pincha Mayurasana",
+    "pronunciation": "EH-kah PAH-dah AR-dah PIN-chah mah-yoo-RAH-sah-nah"
   },
   {
     "id": "half-forward-fold-with-hands-on-shins",
@@ -946,12 +934,6 @@
     "nameEnglish": "Hands at Heart Center",
     "nameSanskrit": "Anjali Mudra",
     "pronunciation": "AHN-jah-lee MOO-drah"
-  },
-  {
-    "id": "hands-in-anjali-mudra-behind-the-back",
-    "nameEnglish": "Hands in Anjali Mudra Behind the Back",
-    "nameSanskrit": "Paschima Namaskarasana",
-    "pronunciation": "PAHSH-chee-mah nah-mahs-kah-RAH-sah-nah"
   },
   {
     "id": "handstand",
@@ -1022,8 +1004,8 @@
   {
     "id": "inverted-staff",
     "nameEnglish": "Inverted Staff Pose",
-    "nameSanskrit": "Dwi Pada Viparita Dandasana",
-    "pronunciation": "dvee PAH-dah vih-pah-REE-tah dahn-DAH-sah-nah"
+    "nameSanskrit": "Viparita Dandasana",
+    "pronunciation": "vih-pah-REE-tah dahn-DAH-sah-nah"
   },
   {
     "id": "king-cobra-pose",
@@ -1045,7 +1027,7 @@
   },
   {
     "id": "knee-to-nose-plank",
-    "nameEnglish": "Knee-to-Nose Plank",
+    "nameEnglish": "Knee-to-Nose Plank (Tiger Curl)",
     "nameSanskrit": "Phalakasana Vinyasa",
     "pronunciation": "pah-lah-KAH-sah-nah vin-YAH-sah"
   },
@@ -1069,13 +1051,7 @@
   },
   {
     "id": "legs-up-the-wall",
-    "nameEnglish": "Legs-Up-The-Wall Pose Variation",
-    "nameSanskrit": "Viparita Karani Variation",
-    "pronunciation": "vih-pah-REE-tah KAH-rah-nee"
-  },
-  {
-    "id": "viparita-karani",
-    "nameEnglish": "Legs-Up-the-Wall Pose",
+    "nameEnglish": "Legs-Up-The-Wall Pose",
     "nameSanskrit": "Viparita Karani",
     "pronunciation": "vih-pah-REE-tah KAH-rah-nee"
   },
@@ -1116,12 +1092,6 @@
     "pronunciation": "shah-lah-BAH-sah-nah"
   },
   {
-    "id": "padmasana-kukkutasana",
-    "nameEnglish": "Lotus Cock Pose",
-    "nameSanskrit": "Padmasana Kukkutasana",
-    "pronunciation": "pahd-MAH-sah-nah koo-koo-TAH-sah-nah"
-  },
-  {
     "id": "lotus-fish-pose-padma-matsyasana",
     "nameEnglish": "Lotus Fish Pose",
     "nameSanskrit": "Padma Matsyasana",
@@ -1132,12 +1102,6 @@
     "nameEnglish": "Lotus Forearm Stand",
     "nameSanskrit": "Padma Pincha Mayurasana",
     "pronunciation": "PAHD-mah PIN-chah mah-yoo-RAH-sah-nah"
-  },
-  {
-    "id": "lotus-l-sit",
-    "nameEnglish": "Lotus L-Sit",
-    "nameSanskrit": "Padmasana Lolasana",
-    "pronunciation": "pahd-MAH-sah-nah loh-LAH-sah-nah"
   },
   {
     "id": "lotus-leg-headstand",
@@ -1167,11 +1131,11 @@
     "id": "low-lunge-twist",
     "nameEnglish": "Low Lunge Twist",
     "nameSanskrit": "Parivrtta Anjaneyasana",
-    "pronunciation": "pah-ree-VRIT-tah ahn-jah-nay-YAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah ahn-jah-nay-YAH-sah-nah"
   },
   {
     "id": "low-lunge-with-backbend",
-    "nameEnglish": "Low Lunge with Backbend (Crescent Moon)",
+    "nameEnglish": "Low Lunge with Backbend or Crescent Moon",
     "nameSanskrit": "Anjaneyasana Variation",
     "pronunciation": "ahn-jah-nay-YAH-sah-nah"
   },
@@ -1227,19 +1191,13 @@
     "id": "mountain-brook-pose",
     "nameEnglish": "Mountain Brook Pose",
     "nameSanskrit": "N/A",
-    "pronunciation": ""
+    "pronunciation": null
   },
   {
     "id": "mountain-pose",
     "nameEnglish": "Mountain Pose",
     "nameSanskrit": "Tadasana",
     "pronunciation": "tah-DAH-sah-nah"
-  },
-  {
-    "id": "one-leg-extended-variation",
-    "nameEnglish": "One Leg Extended Variation",
-    "nameSanskrit": "Eka Pada Vistarita Sthiti",
-    "pronunciation": "EH-kah PAH-dah vis-TAH-ree-tah STIH-tee"
   },
   {
     "id": "one-handed-handstand",
@@ -1268,8 +1226,8 @@
   {
     "id": "half-crow-one-leg",
     "nameEnglish": "One-Legged Crow Pose",
-    "nameSanskrit": "Eka Pada Bakasana Variation",
-    "pronunciation": "EH-kah PAH-dah bah-KAH-sah-nah"
+    "nameSanskrit": "Eka Pada Kakasana",
+    "pronunciation": "EH-kah PAH-dah kah-KAH-sah-nah"
   },
   {
     "id": "half-bridge-one-leg",
@@ -1314,12 +1272,6 @@
     "pronunciation": "EH-kah PAH-dah pah-lah-KAH-sah-nah"
   },
   {
-    "id": "one-legged-plow-pose",
-    "nameEnglish": "One-Legged Plow (Shoulder Stand) Pose ",
-    "nameSanskrit": "Eka Pada Halasana",
-    "pronunciation": "EH-kah PAH-dah hah-LAH-sah-nah"
-  },
-  {
     "id": "eka-pada-koundinyasana-i-one-legged-sage-koundinya-s-pose-i",
     "nameEnglish": "One-Legged Sage Koundinya's Pose I",
     "nameSanskrit": "Eka Pada Koundinyasana I",
@@ -1334,14 +1286,14 @@
   {
     "id": "one-legged-seated-forward-fold",
     "nameEnglish": "One-Legged Seated Forward Fold",
-    "nameSanskrit": "Janu Sirsasana",
+    "nameSanskrit": "Janu Sirsasana variation",
     "pronunciation": "JAH-noo sheer-SHAH-sah-nah"
   },
   {
     "id": "one-legged-side-crow",
     "nameEnglish": "One-Legged Side Crow",
-    "nameSanskrit": "Eka Pada Parsva Kakasana",
-    "pronunciation": "EH-kah PAH-dah PARSH-vah kah-KAH-sah-nah"
+    "nameSanskrit": "Eka Pada Parsva Bakasana",
+    "pronunciation": "EH-kah PAH-dah PARSH-vah bah-KAH-sah-nah"
   },
   {
     "id": "one-legged-headstand",
@@ -1352,14 +1304,8 @@
   {
     "id": "palm-tree-pose",
     "nameEnglish": "Palm Tree Pose",
-    "nameSanskrit": "Urdhva Hastasana",
-    "pronunciation": "OORD-vah hahs-TAH-sah-nah"
-  },
-  {
-    "id": "arms-in-anjali-mudra",
-    "nameEnglish": "Palms at Heart Center",
-    "nameSanskrit": "Anjali Mudra Hasta",
-    "pronunciation": "AHN-jah-lee MOO-drah HAHS-tah"
+    "nameSanskrit": "Talasana",
+    "pronunciation": "tah-LAH-sah-nah"
   },
   {
     "id": "pendant-pose",
@@ -1443,11 +1389,11 @@
     "id": "eagle-legs-reclined-spinal-twist",
     "nameEnglish": "Reclined Spinal Twist with Eagle Legs",
     "nameSanskrit": "Supta Garudasana Parivrtti",
-    "pronunciation": "SOOP-tah gah-roo-DAH-sah-nah pah-ree-VRIT-tee"
+    "pronunciation": "SOOP-tah gah-roo-DAH-sah-nah pah-REE-vrit-tee"
   },
   {
     "id": "reclining-hero-pose",
-    "nameEnglish": "Reclining Hero Pose",
+    "nameEnglish": "Reclining Hero Pose (Saddle Pose)",
     "nameSanskrit": "Supta Virasana",
     "pronunciation": "SOOP-tah vee-RAH-sah-nah"
   },
@@ -1467,235 +1413,229 @@
     "id": "revolved-bird-of-paradise",
     "nameEnglish": "Revolved Bird of Paradise",
     "nameSanskrit": "Parivrtta Svarga Dvijasana",
-    "pronunciation": "pah-ree-VRIT-tah SVAR-gah dvee-JAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah SVAR-gah dvee-JAH-sah-nah"
   },
   {
     "id": "revolved-boat-pose-holding-opposite-foot-or-toe",
     "nameEnglish": "Revolved Boat Pose Holding Opposite Foot or Toe",
     "nameSanskrit": "Parivrtta Navasana",
-    "pronunciation": "pah-ree-VRIT-tah nah-VAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah nah-VAH-sah-nah"
   },
   {
     "id": "revolved-boat-pose-with-bent-knees",
     "nameEnglish": "Revolved Boat Pose With Bent Knees",
     "nameSanskrit": "Parivrtta Navasana Variation",
-    "pronunciation": "pah-ree-VRIT-tah nah-VAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah nah-VAH-sah-nah"
   },
   {
     "id": "revolved-bow-pose",
     "nameEnglish": "Revolved Bow Pose",
     "nameSanskrit": "Parivrtta Dhanurasana",
-    "pronunciation": "pah-ree-VRIT-tah dah-noo-RAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah dah-noo-RAH-sah-nah"
   },
   {
     "id": "revolved-camel-pose-variation",
     "nameEnglish": "Revolved Camel Pose Variation",
     "nameSanskrit": "Parivrtta Ustrasana Variation",
-    "pronunciation": "pah-ree-VRIT-tah oosh-TRAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah oosh-TRAH-sah-nah"
   },
   {
     "id": "revolved-chair-pose",
     "nameEnglish": "Revolved Chair (Prayer Twist) Pose",
     "nameSanskrit": "Parivrtta Utkatasana",
-    "pronunciation": "pah-ree-VRIT-tah oot-kah-TAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah oot-kah-TAH-sah-nah"
   },
   {
     "id": "revolved-chair-pose-with-eagle-arms",
     "nameEnglish": "Revolved Chair Pose with Eagle Arms",
     "nameSanskrit": "Parivrtta Utkatasana Garudasana Hasta",
-    "pronunciation": "pah-ree-VRIT-tah oot-kah-TAH-sah-nah gah-roo-DAH-sah-nah HAHS-tah"
+    "pronunciation": "pah-REE-vrit-tah oot-kah-TAH-sah-nah gah-roo-DAH-sah-nah HAHS-tah"
   },
   {
     "id": "revolved-chair-pose-with-horizontal-arms",
     "nameEnglish": "Revolved Chair Pose with Horizontal Arms",
     "nameSanskrit": "Parivrtta Utkatasana Variation",
-    "pronunciation": "pah-ree-VRIT-tah oot-kah-TAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah oot-kah-TAH-sah-nah"
   },
   {
     "id": "revolved-chair-pose-with-one-leg-lifted",
     "nameEnglish": "Revolved Chair Pose with One Leg Lifted",
     "nameSanskrit": "Parivrtta Utkatasana Eka Pada",
-    "pronunciation": "pah-ree-VRIT-tah oot-kah-TAH-sah-nah EH-kah PAH-dah"
+    "pronunciation": "pah-REE-vrit-tah oot-kah-TAH-sah-nah EH-kah PAH-dah"
   },
   {
     "id": "revolved-chair-pose-with-open-arms",
     "nameEnglish": "Revolved Chair Pose with Vertical Arms",
-    "nameSanskrit": "Parivrtta Utkatasana",
-    "pronunciation": "pah-ree-VRIT-tah oot-kah-TAH-sah-nah"
+    "nameSanskrit": "Parivrtta Utkatasana variation",
+    "pronunciation": "pah-REE-vrit-tah oot-kah-TAH-sah-nah"
   },
   {
     "id": "revolved-cobra-pose-variation",
     "nameEnglish": "Revolved Cobra Pose Variation",
     "nameSanskrit": "Parivrtta Bhujangasana",
-    "pronunciation": "pah-ree-VRIT-tah boo-jahn-GAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah boo-jahn-GAH-sah-nah"
   },
   {
     "id": "revolved-cow-face-pose-variation",
     "nameEnglish": "Revolved Cow Face Pose Variation",
     "nameSanskrit": "Parivrtta Gomukhasana Variation",
-    "pronunciation": "pah-ree-VRIT-tah goh-moo-KAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah goh-moo-KAH-sah-nah"
   },
   {
     "id": "revolved-dancers-pose",
     "nameEnglish": "Revolved Dancer's Pose",
     "nameSanskrit": "Parivrtta Natarajasana",
-    "pronunciation": "pah-ree-VRIT-tah nah-tah-rah-JAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah nah-tah-rah-JAH-sah-nah"
   },
   {
     "id": "revolved-downward-facing-dog-variation",
     "nameEnglish": "Revolved Downward-Facing Dog Variation",
     "nameSanskrit": "Parivrtta Adho Mukha Svanasana Variation",
-    "pronunciation": "pah-ree-VRIT-tah AH-doh MOO-kah shvah-NAH-sah-nah"
-  },
-  {
-    "id": "revolved-easy-pose-variation",
-    "nameEnglish": "Revolved Easy Pose Variation",
-    "nameSanskrit": "Parivrtta Sukhasana",
-    "pronunciation": "pah-ree-VRIT-tah soo-KAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah AH-doh MOO-kah shvah-NAH-sah-nah"
   },
   {
     "id": "revolved-firelog-pose",
     "nameEnglish": "Revolved Fire Log Pose",
     "nameSanskrit": "Parivrtta Agnistambhasana",
-    "pronunciation": "pah-ree-VRIT-tah ahg-nee-stahm-BAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah ahg-nee-stahm-BAH-sah-nah"
   },
   {
     "id": "revolved-garland-pose",
     "nameEnglish": "Revolved Garland Pose",
     "nameSanskrit": "Parivrtta Malasana",
-    "pronunciation": "pah-ree-VRIT-tah mah-LAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah mah-LAH-sah-nah"
   },
   {
     "id": "revolved-goddess-pose-shoulder-dip",
     "nameEnglish": "Revolved Goddess with Shoulder Dip",
     "nameSanskrit": "Parivrtta Utkata Konasana",
-    "pronunciation": "pah-ree-VRIT-tah OOT-kah-tah koh-NAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah OOT-kah-tah koh-NAH-sah-nah"
   },
   {
     "id": "revolved-goddess-pose",
     "nameEnglish": "Revolved Goddess with Twist",
-    "nameSanskrit": "Parivrtta Utkata Konasana Variation",
-    "pronunciation": "pah-ree-VRIT-tah OOT-kah-tah koh-NAH-sah-nah"
+    "nameSanskrit": "Parivrtta Utkata Konasana variation",
+    "pronunciation": "pah-REE-vrit-tah OOT-kah-tah koh-NAH-sah-nah"
   },
   {
     "id": "revolved-half-moon-pose",
     "nameEnglish": "Revolved Half Moon Pose",
     "nameSanskrit": "Parivrtta Ardha Chandrasana",
-    "pronunciation": "pah-ree-VRIT-tah AR-dah chahn-DRAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah AR-dah chahn-DRAH-sah-nah"
   },
   {
     "id": "revolved-hand-to-big-toe-pose",
     "nameEnglish": "Revolved Hand to Big Toe Pose",
     "nameSanskrit": "Parivrtta Hasta Padangusthasana",
-    "pronunciation": "pah-ree-VRIT-tah HAHS-tah pah-dahn-goosh-TAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah HAHS-tah pah-dahn-goosh-TAH-sah-nah"
   },
   {
     "id": "revolved-head-to-knee-pose-variation",
     "nameEnglish": "Revolved Head-to-Knee Pose",
     "nameSanskrit": "Parivrtta Janu Sirsasana",
-    "pronunciation": "pah-ree-VRIT-tah JAH-noo sheer-SHAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah JAH-noo sheer-SHAH-sah-nah"
   },
   {
     "id": "revolved-headstand-split-leg",
     "nameEnglish": "Revolved Headstand Split Leg",
     "nameSanskrit": "Parivrtta Eka Pada Sirsasana",
-    "pronunciation": "pah-ree-VRIT-tah EH-kah PAH-dah sheer-SHAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah EH-kah PAH-dah sheer-SHAH-sah-nah"
   },
   {
     "id": "revolved-hero-pose-variation",
     "nameEnglish": "Revolved Hero Pose Variation",
     "nameSanskrit": "Parivrtta Virasana Variation",
-    "pronunciation": "pah-ree-VRIT-tah vee-RAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah vee-RAH-sah-nah"
   },
   {
     "id": "revolved-lunge-pose",
     "nameEnglish": "Revolved High Crescent Pose",
     "nameSanskrit": "Parivrtta Ashta Chandrasana",
-    "pronunciation": "pah-ree-VRIT-tah AHSH-tah chahn-DRAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah AHSH-tah chahn-DRAH-sah-nah"
   },
   {
     "id": "revolved-lotus-pose",
     "nameEnglish": "Revolved Lotus Pose",
     "nameSanskrit": "Parivrtta Padmasana",
-    "pronunciation": "pah-ree-VRIT-tah pahd-MAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah pahd-MAH-sah-nah"
   },
   {
     "id": "revolved-mountain-pose",
     "nameEnglish": "Revolved Mountain Pose",
     "nameSanskrit": "Parivrtta Tadasana",
-    "pronunciation": "pah-ree-VRIT-tah tah-DAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah tah-DAH-sah-nah"
   },
   {
     "id": "revolved-one-leg-mountain",
     "nameEnglish": "Revolved One-Legged Mountain Pose",
     "nameSanskrit": "Parivrtta Eka Pada Tadasana",
-    "pronunciation": "pah-ree-VRIT-tah EH-kah PAH-dah tah-DAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah EH-kah PAH-dah tah-DAH-sah-nah"
   },
   {
     "id": "revolved-pigeon-pose",
     "nameEnglish": "Revolved Pigeon Pose",
     "nameSanskrit": "Parivrtta Kapotasana",
-    "pronunciation": "pah-ree-VRIT-tah kah-poh-TAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah kah-poh-TAH-sah-nah"
   },
   {
     "id": "revolved-seated-forward-fold",
     "nameEnglish": "Revolved Seated Forward Fold",
     "nameSanskrit": "Parivrtta Paschimottanasana",
-    "pronunciation": "pah-ree-VRIT-tah pahsh-chee-moh-tah-NAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah pahsh-chee-moh-tah-NAH-sah-nah"
   },
   {
     "id": "revolved-seated-hand-to-toe",
-    "nameEnglish": "Revolved Seated Hand-To-Toe Pose",
-    "nameSanskrit": "Parivrtta Upavistha Padangusthasana",
-    "pronunciation": "pah-ree-VRIT-tah oo-pah-VEESH-tah pah-dahn-goosh-TAH-sah-nah"
+    "nameEnglish": "Revolved Seated Hand-to-Toe Pose",
+    "nameSanskrit": "Parivrtta Upavistha Hasta Padangusthasana",
+    "pronunciation": "pah-REE-vrit-tah oo-pah-VEESH-tah HAHS-tah pah-dahn-goosh-TAH-sah-nah"
   },
   {
     "id": "revolved-side-angle-pose",
     "nameEnglish": "Revolved Side Angle Pose",
     "nameSanskrit": "Parivrtta Parsvakonasana",
-    "pronunciation": "pah-ree-VRIT-tah parsh-vah-koh-NAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah parsh-vah-koh-NAH-sah-nah"
   },
   {
     "id": "revolved-staff-pose-one-knee-bent",
     "nameEnglish": "Revolved Staff Pose (One Knee Bent)",
     "nameSanskrit": "Parivrtta Dandasana Variation",
-    "pronunciation": "pah-ree-VRIT-tah dahn-DAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah dahn-DAH-sah-nah"
   },
   {
     "id": "revolved-staff-pose-t-arms-flow",
-    "nameEnglish": "Revolved Staff Pose T Arms Flow",
+    "nameEnglish": "Revolved Staff Pose T-Arms Flow",
     "nameSanskrit": "Parivrtta Dandasana Flow",
-    "pronunciation": "pah-ree-VRIT-tah dahn-DAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah dahn-DAH-sah-nah"
   },
   {
     "id": "revolved-standing-forward-fold-variation",
     "nameEnglish": "Revolved Standing Forward Fold Variation",
     "nameSanskrit": "Parivrtta Uttanasana Variation",
-    "pronunciation": "pah-ree-VRIT-tah oot-tah-NAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah oot-tah-NAH-sah-nah"
   },
   {
     "id": "revolved-sugarcane-pose",
     "nameEnglish": "Revolved Sugarcane Pose",
     "nameSanskrit": "Parivrtta Ardha Chandra Chapasana",
-    "pronunciation": "pah-ree-VRIT-tah AR-dah CHAHN-drah chah-PAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah AR-dah CHAHN-drah chah-PAH-sah-nah"
   },
   {
     "id": "revolved-triangle-pose",
     "nameEnglish": "Revolved Triangle Pose",
     "nameSanskrit": "Parivrtta Trikonasana",
-    "pronunciation": "pah-ree-VRIT-tah trih-koh-NAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah trih-koh-NAH-sah-nah"
   },
   {
     "id": "revolved-wide-angle-seated-fold",
     "nameEnglish": "Revolved Wide-Angle Seated Forward Bend",
     "nameSanskrit": "Parivrtta Upavistha Konasana",
-    "pronunciation": "pah-ree-VRIT-tah oo-pah-VEESH-tah koh-NAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah oo-pah-VEESH-tah koh-NAH-sah-nah"
   },
   {
     "id": "revolved-wide-legged-forward-fold-variation",
     "nameEnglish": "Revolved Wide-Legged Forward Fold",
     "nameSanskrit": "Parivrtta Prasarita Padottanasana Variation",
-    "pronunciation": "pah-ree-VRIT-tah prah-SAH-ree-tah pah-doh-tah-NAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah prah-SAH-ree-tah pah-doh-tah-NAH-sah-nah"
   },
   {
     "id": "rooster-pose",
@@ -1708,12 +1648,6 @@
     "nameEnglish": "Runner's Lunge (Equestrian Pose)",
     "nameSanskrit": "Utthita Ashwa Sanchalanasana",
     "pronunciation": "OOT-tee-tah AHSH-vah sahn-chah-lah-NAH-sah-nah"
-  },
-  {
-    "id": "saddle-pose",
-    "nameEnglish": "Saddle Pose",
-    "nameSanskrit": "Supta Vajrasana",
-    "pronunciation": "SOOP-tah vahj-RAH-sah-nah"
   },
   {
     "id": "scale-pose",
@@ -1758,12 +1692,6 @@
     "pronunciation": "hin-doh-LAH-sah-nah"
   },
   {
-    "id": "seated-eagle-pose",
-    "nameEnglish": "Seated Eagle Pose",
-    "nameSanskrit": "Upavistha Garudasana",
-    "pronunciation": "oo-pah-VEESH-tah gah-roo-DAH-sah-nah"
-  },
-  {
     "id": "figure-four-stretch-seated-or-supine",
     "nameEnglish": "Seated Figure Four Stretch",
     "nameSanskrit": "Upavistha Sucirandhrasana",
@@ -1778,8 +1706,8 @@
   {
     "id": "seated-hand-to-big-toe-pose-variation",
     "nameEnglish": "Seated Hand-to-Big-Toe Pose",
-    "nameSanskrit": "Utthita Hasta Padangusthasana (Seated)",
-    "pronunciation": "OOT-tee-tah HAHS-tah pah-dahn-goosh-TAH-sah-nah"
+    "nameSanskrit": "Upavistha Hasta Padangusthasana",
+    "pronunciation": "oo-pah-VEESH-tah HAHS-tah pah-dahn-goosh-TAH-sah-nah"
   },
   {
     "id": "bent-knee-variation",
@@ -1794,12 +1722,6 @@
     "pronunciation": "par-vah-TAH-sah-nah"
   },
   {
-    "id": "seated-side-stretch",
-    "nameEnglish": "Seated Side Stretch/Bend",
-    "nameSanskrit": "Parsva Sukhasana",
-    "pronunciation": "PARSH-vah soo-KAH-sah-nah"
-  },
-  {
     "id": "upavistha-konasana-with-side-bend",
     "nameEnglish": "Seated Wide-Angle Pose with Side Bend",
     "nameSanskrit": "Upavistha Konasana Parsva",
@@ -1807,7 +1729,7 @@
   },
   {
     "id": "shoelace-pose",
-    "nameEnglish": "Shoelace Pose",
+    "nameEnglish": "Shoelace Pose (Cow Face Legs)",
     "nameSanskrit": "Gomukhasana Legs",
     "pronunciation": "goh-moo-KAH-sah-nah"
   },
@@ -1851,7 +1773,7 @@
     "id": "side-lunge-twist",
     "nameEnglish": "Side Lunge Twist",
     "nameSanskrit": "Parivrtta Skandasana",
-    "pronunciation": "pah-ree-VRIT-tah skahn-DAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah skahn-DAH-sah-nah"
   },
   {
     "id": "side-plank-hand-to-toe",
@@ -1888,12 +1810,6 @@
     "nameEnglish": "Sleeping Pigeon Pose",
     "nameSanskrit": "Eka Pada Rajakapotasana Variation",
     "pronunciation": "EH-kah PAH-dah rah-jah-kah-poh-TAH-sah-nah"
-  },
-  {
-    "id": "naga-nidrasana",
-    "nameEnglish": "Sleeping Serpent Pose",
-    "nameSanskrit": "Naga Nidrasana",
-    "pronunciation": "NAH-gah nih-DRAH-sah-nah"
   },
   {
     "id": "sleeping-tortoise-pose",
@@ -1962,12 +1878,6 @@
     "pronunciation": "oot-tah-NAH-sah-nah"
   },
   {
-    "id": "standing-half-lotus",
-    "nameEnglish": "Standing Half Lotus Pose",
-    "nameSanskrit": "Ardha Padmasana in Tadasana",
-    "pronunciation": "AR-dah pahd-MAH-sah-nah in tah-DAH-sah-nah"
-  },
-  {
     "id": "standing-hand-to-knee-pose",
     "nameEnglish": "Standing Hand to Knee Pose",
     "nameSanskrit": "Utthita Hasta Padangusthasana Variation",
@@ -1977,7 +1887,7 @@
     "id": "standing-hand-to-knee-twist",
     "nameEnglish": "Standing Hand to Knee Twist",
     "nameSanskrit": "Parivrtta Tadasana Janu Variation",
-    "pronunciation": "pah-ree-VRIT-tah tah-DAH-sah-nah JAH-noo"
+    "pronunciation": "pah-REE-vrit-tah tah-DAH-sah-nah JAH-noo"
   },
   {
     "id": "standing-head-to-knee",
@@ -2023,7 +1933,7 @@
   },
   {
     "id": "big-toes-touching-(samasthiti)",
-    "nameEnglish": "Standing at attention",
+    "nameEnglish": "Standing at Attention",
     "nameSanskrit": "Samasthiti",
     "pronunciation": "sah-MAHS-tee-tee"
   },
@@ -2058,9 +1968,15 @@
     "pronunciation": "SOOP-tah maht-syen-DRAH-sah-nah"
   },
   {
+    "id": "supported-bound-angle-pose",
+    "nameEnglish": "Supported Bound Angle Pose",
+    "nameSanskrit": "Salamba Baddha Konasana",
+    "pronunciation": "sah-LAHM-bah BAH-dah koh-NAH-sah-nah"
+  },
+  {
     "id": "supported-bridge-pose",
     "nameEnglish": "Supported Bridge Pose",
-    "nameSanskrit": "Setu Bandhasana (Supported)",
+    "nameSanskrit": "Setu Bandhasana supported",
     "pronunciation": "SAY-too bahn-DAH-sah-nah"
   },
   {
@@ -2100,10 +2016,16 @@
     "pronunciation": "mahn-doo-KAH-sah-nah"
   },
   {
-    "id": "with-a-bolster-or-folded-blanket-under-the-hips-for-added-comfort-and-a-deeper-inversion.",
+    "id": "supported-legs-up-the-wall-pose",
     "nameEnglish": "Supported Legs-Up-the-Wall Pose",
     "nameSanskrit": "Viparita Karani (supported)",
     "pronunciation": "vih-pah-REE-tah KAH-rah-nee"
+  },
+  {
+    "id": "saddle-pose",
+    "nameEnglish": "Supported Reclining Hero Pose (Supported Saddle Pose)",
+    "nameSanskrit": "Supported Supta Vajrasana",
+    "pronunciation": "SOOP-tah vahj-RAH-sah-nah"
   },
   {
     "id": "supported-shoulder-stand",
@@ -2156,12 +2078,6 @@
   {
     "id": "three-legged-dog",
     "nameEnglish": "Three-Legged Downward-Facing Dog",
-    "nameSanskrit": "Tri Pada Adho Mukha Svanasana",
-    "pronunciation": "tree PAH-dah AH-doh MOO-kah shvah-NAH-sah-nah"
-  },
-  {
-    "id": "one-legged-downward-facing-dog",
-    "nameEnglish": "Three-legged Downward-Facing Dog",
     "nameSanskrit": "Eka Pada Adho Mukha Svanasana",
     "pronunciation": "EH-kah PAH-dah AH-doh MOO-kah shvah-NAH-sah-nah"
   },
@@ -2170,12 +2086,6 @@
     "nameEnglish": "Thunderbolt Pose",
     "nameSanskrit": "Vajrasana",
     "pronunciation": "vahj-RAH-sah-nah"
-  },
-  {
-    "id": "tiger-curl-(knee-to-nose)",
-    "nameEnglish": "Tiger Curl (Knee-to-Nose)",
-    "nameSanskrit": "Vyaghrasana (Knee-to-Nose Variation)",
-    "pronunciation": "vyah-GRAH-sah-nah"
   },
   {
     "id": "tiger-pose",
@@ -2235,13 +2145,13 @@
     "id": "twisted-lizard-pose",
     "nameEnglish": "Twisted Lizard Pose",
     "nameSanskrit": "Parivrtta Utthan Pristhasana",
-    "pronunciation": "pah-ree-VRIT-tah OOT-tahn prish-TAH-sah-nah"
+    "pronunciation": "pah-REE-vrit-tah OOT-tahn prish-TAH-sah-nah"
   },
   {
-    "id": "upward-bow-pose",
-    "nameEnglish": "Upward Bow Pose",
-    "nameSanskrit": "Urdhva Dhanurasana",
-    "pronunciation": "OORD-vah dah-noo-RAH-sah-nah"
+    "id": "twisted-runners-lunge",
+    "nameEnglish": "Twisted Runner's Lunge",
+    "nameSanskrit": "Parivrtta Ashwa Sanchalanasana",
+    "pronunciation": "pah-REE-vrit-tah AHSH-vah sahn-chah-lah-NAH-sah-nah"
   },
   {
     "id": "upward-facing-wide-angle-seated-pose",
@@ -2326,5 +2236,11 @@
     "nameEnglish": "Wild Thing",
     "nameSanskrit": "Camatkarasana",
     "pronunciation": "chah-maht-kah-RAH-sah-nah"
+  },
+  {
+    "id": "naga-nidrasana",
+    "nameEnglish": "Yogic Sleeping Pose",
+    "nameSanskrit": "Yoganidrasana",
+    "pronunciation": "yoh-gah-nih-DRAH-sah-nah"
   }
 ]

@@ -20,6 +20,18 @@ struct HomeView: View {
     @State private var sequenceToEdit: YogaSequence?
     @State private var selectedSharedSequence: SharedSequence?
     @State private var selectedPost: CommunityPost?
+    @State private var premiumAction: PremiumAction?
+
+    private var subscription: SubscriptionService { .shared }
+
+    /// Subscribers go straight ahead; everyone else sees the paywall first
+    private func requirePremium(_ perform: @escaping () -> Void) {
+        if subscription.isPremium {
+            perform()
+        } else {
+            premiumAction = PremiumAction(perform: perform)
+        }
+    }
 
     private var userName: String {
         if let name = authViewModel?.currentUser?.displayName, !name.isEmpty {
@@ -145,6 +157,7 @@ struct HomeView: View {
                     userProfile: userProfile
                 )
             }
+            .paywallSheet(for: $premiumAction)
         }
     }
 
@@ -187,7 +200,7 @@ struct HomeView: View {
 
                 // CTA button
                 Button {
-                    showingNewSequenceOptions = true
+                    requirePremium { showingNewSequenceOptions = true }
                 } label: {
                     Label("Create Sequence", systemImage: "plus")
                         .font(.yogaHeadline())
@@ -248,7 +261,7 @@ struct HomeView: View {
                             poses: poseViewModel.poses
                         )
                         .onTapGesture {
-                            sequenceToEdit = sequence
+                            requirePremium { sequenceToEdit = sequence }
                         }
                     }
                 }
@@ -296,6 +309,9 @@ struct HomeView: View {
             HStack {
                 Text("Community Sequences")
                     .font(.yogaTitle(20))
+                if !subscription.isPremium {
+                    PremiumBadge()
+                }
                 Spacer()
                 Button("View all") {
                     selectedTab = .community
@@ -310,7 +326,7 @@ struct HomeView: View {
                     ForEach(recentCommunitySequences) { shared in
                         HomeCommunityCard(sharedSequence: shared)
                             .onTapGesture {
-                                selectedSharedSequence = shared
+                                requirePremium { selectedSharedSequence = shared }
                             }
                     }
                 }

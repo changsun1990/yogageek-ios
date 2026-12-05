@@ -23,6 +23,7 @@ struct test_yoga_iosApp: App {
         #endif
         FirebaseApp.configure()
         Crashlytics.crashlytics().setCrashlyticsCollectionEnabled(true)
+        SubscriptionService.shared.start()
         _authViewModel = State(initialValue: AuthViewModel())
     }
 
@@ -35,6 +36,7 @@ struct test_yoga_iosApp: App {
 
 struct RootView: View {
     var authViewModel: AuthViewModel
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
@@ -52,5 +54,11 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut, value: authViewModel.isSignedIn)
+        .onChange(of: scenePhase) { _, phase in
+            // A subscription can lapse while the app is in the background
+            if phase == .active {
+                Task { await SubscriptionService.shared.refreshStatus() }
+            }
+        }
     }
 }

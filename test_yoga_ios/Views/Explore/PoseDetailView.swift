@@ -14,11 +14,13 @@ struct PoseDetailView: View {
     var sequenceViewModel: SequenceViewModel
 
     @State private var showingAddToSequence = false
+    @State private var premiumAction: PremiumAction?
     @State private var showingConfirmation = false
     @State private var confirmationMessage = ""
     @State private var showingFullscreenImage = false
     @State private var speechSynthesizer = AVSpeechSynthesizer()
     @State private var audioPlayer: AVPlayer?
+    @State private var pronunciationTask: Task<Void, Never>?
 
     var body: some View {
         ScrollView {
@@ -66,7 +68,12 @@ struct PoseDetailView: View {
 
                     // Add to Sequence Button
                     Button {
-                        showingAddToSequence = true
+                        // After subscribing, the add sheet opens right away
+                        if SubscriptionService.shared.isPremium {
+                            showingAddToSequence = true
+                        } else {
+                            premiumAction = PremiumAction { showingAddToSequence = true }
+                        }
                     } label: {
                         Label("Add to Sequence", systemImage: "plus.circle.fill")
                             .font(.headline)
@@ -106,13 +113,11 @@ struct PoseDetailView: View {
                 }
 
                 // Muscle Groups
-                if !pose.muscleGroup.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
+                if !pose.muscleGroups.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: "Muscle Groups", systemImage: "figure.strengthtraining.traditional")
 
-                        Text(pose.muscleGroup)
-                            .font(.body)
-                            .foregroundStyle(.secondary)
+                        MuscleGroupList(muscles: pose.muscleGroups)
                     }
                     .padding(.horizontal)
                 }
@@ -217,6 +222,7 @@ struct PoseDetailView: View {
             .padding(.top)
         }
         .navigationBarTitleDisplayMode(.inline)
+        .paywallSheet(for: $premiumAction)
         .sheet(isPresented: $showingAddToSequence) {
             AddToSequenceView(pose: pose, poses: poses, viewModel: sequenceViewModel) { sequenceName, sectionName in
                 confirmationMessage = "Added to \(sectionName) in \(sequenceName)"
@@ -241,22 +247,61 @@ struct PoseDetailView: View {
             FullscreenImageView(imageURL: pose.imageURL, poseName: pose.nameEnglish)
         }
         .onDisappear {
-            speechSynthesizer.stopSpeaking(at: .immediate)
-            audioPlayer?.pause()
+            if pronunciationTask != nil {
+                stopPronunciation()
+            }
         }
     }
 
     private func playPronunciation() {
-        // Prefer the recorded clip; the on-device voice covers poses without one
-        guard !pose.pronunciationAudioURL.isEmpty, let url = URL(string: pose.pronunciationAudioURL) else {
-            speakPronunciation()
-            return
-        }
+        pronunciationTask?.cancel()
+        pronunciationTask = Task {
+            // The app's default audio is muted when the phone is on silent; a tapped
+            // pronunciation should play anyway, with any music lowered underneath
+            try? await AudioSessionQueue.perform { session in
+                guard session.category != .playAndRecord else { return }
+                try session.setCategory(.playback, mode: .default, options: [.mixWithOthers, .duckOthers])
+                try session.setActive(true)
+            }
+            guard !Task.isCancelled else { return }
 
+            // Prefer the recorded clip; the on-device voice covers poses without one
+            if !pose.pronunciationAudioURL.isEmpty, let url = URL(string: pose.pronunciationAudioURL) {
+                speechSynthesizer.stopSpeaking(at: .immediate)
+                let player = AVPlayer(url: url)
+                audioPlayer = player
+                player.play()
+                // Paused once it has played to the end (or couldn't load)
+                while !Task.isCancelled && player.timeControlStatus != .paused {
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+            } else {
+                speakPronunciation()
+                while !Task.isCancelled && speechSynthesizer.isSpeaking {
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+            }
+            // A newer tap carries on with the audio as it is
+            guard !Task.isCancelled else { return }
+            restoreOtherAudio()
+            pronunciationTask = nil
+        }
+    }
+
+    private func stopPronunciation() {
+        pronunciationTask?.cancel()
+        pronunciationTask = nil
         speechSynthesizer.stopSpeaking(at: .immediate)
-        let player = AVPlayer(url: url)
-        audioPlayer = player
-        player.play()
+        audioPlayer?.pause()
+        restoreOtherAudio()
+    }
+
+    /// Brings music lowered for the pronunciation back up
+    private func restoreOtherAudio() {
+        AudioSessionQueue.enqueue { session in
+            guard session.category != .playAndRecord else { return }
+            try session.setActive(false, options: .notifyOthersOnDeactivation)
+        }
     }
 
     private func speakPronunciation() {
@@ -274,26 +319,104 @@ struct PoseDetailView: View {
         speechSynthesizer.speak(utterance)
     }
 
-    // Find a pose by name (case-insensitive, partial match), excluding the current pose
-    private func findPose(named name: String) -> Pose? {
-        let lowercasedName = name.lowercased()
-        let currentPoseName = pose.nameEnglish.lowercased()
+    // Find the other pose a variation refers to. Variations name poses as "English Name (Sanskrit)",
+    // sometimes shortened or with a note in place of the Sanskrit
+    private func findPose(named variation: String) -> Pose? {
+        let text = variation.lowercased()
+        let others = poses.filter { $0.id != pose.id }
+        let othersNames = others.map { ($0, Self.names(of: $0)) }
 
-        // If variation name matches current pose, don't link
-        if lowercasedName == currentPoseName ||
-           lowercasedName.contains(currentPoseName) ||
-           currentPoseName.contains(lowercasedName) {
+        // 1. Starts with a pose's name, alone or followed by parentheses. The longest name wins
+        // ("Warrior III" over "Warrior I"), and the Sanskrit tells apart poses sharing a name
+        var named: [Pose] = []
+        var namedLength = 0
+        for (candidate, names) in othersNames {
+            for name in names where text == name || text.hasPrefix(name + " (") {
+                if name.count > namedLength {
+                    named = [candidate]
+                    namedLength = name.count
+                } else if name.count == namedLength && !named.contains(where: { $0.id == candidate.id }) {
+                    named.append(candidate)
+                }
+            }
+        }
+        if let first = named.first {
+            return named.first { !$0.nameSanskrit.isEmpty && text.contains($0.nameSanskrit.lowercased()) } ?? first
+        }
+
+        // 2. Sanskrit in parentheses that only one pose has
+        let bySanskrit = others.filter { candidate in
+            let sanskrit = candidate.nameSanskrit.lowercased()
+            return !sanskrit.isEmpty && sanskrit != "n/a" && text.contains("(\(sanskrit))")
+        }
+        if bySanskrit.count == 1 {
+            return bySanskrit[0]
+        }
+
+        // 3. A name missing its last word ("Tabletop" for Tabletop Pose), unless that word is
+        // a variant letter or numeral like the "D" or "II" that sets poses apart
+        let english = text.components(separatedBy: " (")[0]
+        let shortened = othersNames.filter { _, names in
+            names.contains { name in
+                guard name.hasPrefix(english + " ") else { return false }
+                let rest = name.dropFirst(english.count + 1)
+                return !rest.contains(" ") && rest.range(of: "^([a-d]|[ivx]+)$", options: .regularExpression) == nil
+            }
+        }.map(\.0)
+        if let match = shortened.min(by: { $0.nameEnglish.count < $1.nameEnglish.count }) {
+            return match
+        }
+
+        // 4. The longest pose name in the text, unless it describes this pose ("Tree Pose with hands in mudra").
+        // Sanskrit in the text that isn't the pose's marks a different pose ("...with Hands on Hips (Prasarita Padottanasana B)")
+        if Self.names(of: pose).contains(where: { Self.text(text, containsWords: $0) }) {
             return nil
         }
+        let ownSanskrit = Self.sanskritNote(in: text)
+        return others
+            .filter { candidate in
+                guard Self.text(text, containsWords: candidate.nameEnglish.lowercased()) else { return false }
+                let sanskrit = candidate.nameSanskrit.lowercased() == "n/a" ? "" : Self.letters(of: candidate.nameSanskrit)
+                guard let ownSanskrit, !sanskrit.isEmpty else { return true }
+                return ownSanskrit.contains(sanskrit) || sanskrit.contains(ownSanskrit)
+            }
+            .max { $0.nameEnglish.count < $1.nameEnglish.count }
+    }
 
-        // Find a different pose that matches
-        return poses.first { p in
-            p.id != pose.id && (
-                p.nameEnglish.lowercased() == lowercasedName ||
-                p.nameEnglish.lowercased().contains(lowercasedName) ||
-                lowercasedName.contains(p.nameEnglish.lowercased())
-            )
+    /// A pose's lowercased name, plus the name without its notes, like "(Tiger Curl)" or the "(Prayer Twist)"
+    /// in "Revolved Chair (Prayer Twist) Pose", which variations often leave out
+    private static func names(of pose: Pose) -> [String] {
+        let name = pose.nameEnglish.lowercased()
+        var names = [name]
+        if name.hasSuffix(")"), let note = name.range(of: " (", options: .backwards) {
+            names.append(String(name[..<note.lowerBound]))
         }
+        var depth = 0
+        let withoutNotes = String(name.filter { character in
+            if character == "(" { depth += 1 } else if character == ")" { depth = max(depth - 1, 0) } else { return depth == 0 }
+            return false
+        }).split(separator: " ").joined(separator: " ")
+        if !names.contains(withoutNotes) {
+            names.append(withoutNotes)
+        }
+        return names
+    }
+
+    /// The Sanskrit in a variation's first parentheses, as letters only, when there is some
+    private static func sanskritNote(in text: String) -> String? {
+        guard let open = text.firstIndex(of: "("), let close = text[open...].firstIndex(of: ")") else { return nil }
+        let note = text[text.index(after: open)..<close]
+        return note.contains("asana") ? letters(of: String(note)) : nil
+    }
+
+    private static func letters(of text: String) -> String {
+        String(text.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) })
+    }
+
+    /// Whether the phrase appears as whole words, so "Warrior I" isn't found in "Warrior III"
+    private static func text(_ text: String, containsWords phrase: String) -> Bool {
+        text.contains(phrase) &&
+            text.range(of: #"(?<!\w)"# + NSRegularExpression.escapedPattern(for: phrase) + #"(?!\w)"#, options: .regularExpression) != nil
     }
 
     private var confirmationBanner: some View {
@@ -343,6 +466,44 @@ struct MechanicsRow: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.yogaPrimary.opacity(0.08))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+/// Muscle groups as a two-column list of tiles; a row grows to fit its longer name
+struct MuscleGroupList: View {
+    let muscles: [String]
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(Array(stride(from: 0, to: muscles.count, by: 2)), id: \.self) { start in
+                HStack(spacing: 8) {
+                    tile(muscles[start])
+                    if start + 1 < muscles.count {
+                        tile(muscles[start + 1])
+                    } else {
+                        Color.clear.frame(maxWidth: .infinity)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func tile(_ muscle: String) -> some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(Color.yogaPrimary)
+                .frame(width: 6, height: 6)
+
+            Text(muscle)
+                .font(.subheadline)
+                .foregroundStyle(.primary)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(Color.yogaPrimary.opacity(0.08))
         .clipShape(RoundedRectangle(cornerRadius: 10))
     }

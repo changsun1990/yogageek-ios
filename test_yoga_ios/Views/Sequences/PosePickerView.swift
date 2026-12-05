@@ -371,14 +371,12 @@ struct PoseDetailSheet: View {
                     }
 
                     // Muscle Groups
-                    if !pose.muscleGroup.isEmpty {
+                    if !pose.muscleGroups.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Muscle Groups")
                                 .font(.yogaHeadline())
 
-                            Text(pose.muscleGroup)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                            MuscleGroupList(muscles: pose.muscleGroups)
                         }
                     }
 

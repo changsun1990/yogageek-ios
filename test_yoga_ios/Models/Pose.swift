@@ -26,6 +26,15 @@ struct Pose: Identifiable, Codable, Hashable {
     var categoriesDisplayName: String {
         categories.joined(separator: ", ")
     }
+
+    /// Each muscle once, capitalized when it was stored in lowercase
+    var muscleGroups: [String] {
+        var seen = Set<String>()
+        return muscleGroup.split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+            .map { $0 == $0.lowercased() ? $0.capitalized : $0 }
+    }
 }
 
 struct PoseMechanics: Codable, Hashable {

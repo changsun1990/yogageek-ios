@@ -23,15 +23,46 @@ struct SequenceListView: View {
     @State private var showingShareSheet = false
     @State private var groupForNewSequence: String?
 
+    private var subscription: SubscriptionService { .shared }
+    /// Where sequences go when they aren't added from inside a group, as on Home
+    private static let defaultGroup = "My Sequences"
+
+    private var lockedMessage: String {
+        let message = "Design, organize and practice your own sequences with YogaGeek Premium."
+        let count = viewModel.regularSequences.count
+        guard count > 0 else { return message }
+        return message + " Your \(count) sequence\(count == 1 ? " is" : "s are") saved and will be here when you subscribe."
+    }
+
     var body: some View {
         NavigationStack {
             Group {
-                if viewModel.allGroups.isEmpty {
-                    ContentUnavailableView(
-                        "No Groups Yet",
-                        systemImage: "folder",
-                        description: Text("Create a group to organize your yoga sequences.")
-                    )
+                if !subscription.hasLoadedStatus {
+                    ProgressView()
+                } else if !subscription.isPremium {
+                    PremiumLockedView(icon: "list.bullet.rectangle", title: "Build Your Own Sequences", message: lockedMessage)
+                } else if viewModel.allGroups.isEmpty {
+                    ContentUnavailableView {
+                        Label("No Sequences Yet", systemImage: "list.bullet.rectangle")
+                    } description: {
+                        Text("Create your first sequence, or a group to organize them.")
+                    } actions: {
+                        Button {
+                            groupForNewSequence = Self.defaultGroup
+                        } label: {
+                            Label("Create Sequence", systemImage: "plus")
+                                .font(.yogaHeadline())
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 4)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color.yogaPrimary)
+
+                        Button("New Group") {
+                            showingNewGroup = true
+                        }
+                        .tint(Color.yogaPrimary)
+                    }
                 } else {
                     List {
                         ForEach(viewModel.allGroups, id: \.self) { group in
@@ -172,11 +203,21 @@ struct SequenceListView: View {
             }
             .navigationTitle("My Sequences")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showingNewGroup = true
-                    } label: {
-                        Image(systemName: "folder.badge.plus")
+                if subscription.isPremium {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            showingNewGroup = true
+                        } label: {
+                            Image(systemName: "folder.badge.plus")
+                        }
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            groupForNewSequence = Self.defaultGroup
+                        } label: {
+                            Image(systemName: "plus")
+                        }
+                        .accessibilityLabel("Create Sequence")
                     }
                 }
             }
