@@ -23,13 +23,18 @@ struct CommunityView: View {
 
     private var subscription: SubscriptionService { .shared }
 
+    /// Subscribers go straight ahead; everyone else sees the paywall first
+    private func requirePremium(_ perform: @escaping () -> Void) {
+        if subscription.isPremium {
+            perform()
+        } else {
+            premiumAction = PremiumAction(perform: perform)
+        }
+    }
+
     /// Opening a community sequence is part of Premium; after subscribing it opens right away
     private func open(_ sequence: SharedSequence) {
-        if subscription.isPremium {
-            selectedSequence = sequence
-        } else {
-            premiumAction = PremiumAction { selectedSequence = sequence }
-        }
+        requirePremium { selectedSequence = sequence }
     }
 
     var body: some View {
@@ -274,8 +279,8 @@ struct CommunityView: View {
                             isLiked: userProfile.likedSequenceIds.contains(sequence.id),
                             isSaved: userProfile.savedSequenceIds.contains(sequence.id),
                             onTap: { open(sequence) },
-                            onLike: { communityViewModel.toggleLike(sequenceId: sequence.id, userProfile: userProfile) },
-                            onSave: { communityViewModel.toggleSave(sequenceId: sequence.id, userProfile: userProfile) }
+                            onLike: { requirePremium { communityViewModel.toggleLike(sequenceId: sequence.id, userProfile: userProfile) } },
+                            onSave: { requirePremium { communityViewModel.toggleSave(sequenceId: sequence.id, userProfile: userProfile) } }
                         )
                     }
 
@@ -1368,6 +1373,16 @@ struct AllSequencesView: View {
     let onSelectSequence: (SharedSequence) -> Void
     let onLike: (SharedSequence) -> Void
     let onSave: (SharedSequence) -> Void
+    @State private var premiumAction: PremiumAction?
+
+    /// Liking and saving are part of Premium; this sheet shows the paywall itself, since the screen under it can't
+    private func requirePremium(_ perform: @escaping () -> Void) {
+        if SubscriptionService.shared.isPremium {
+            perform()
+        } else {
+            premiumAction = PremiumAction(perform: perform)
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -1379,8 +1394,8 @@ struct AllSequencesView: View {
                             isLiked: userProfile.likedSequenceIds.contains(sequence.id),
                             isSaved: userProfile.savedSequenceIds.contains(sequence.id),
                             onTap: { onSelectSequence(sequence) },
-                            onLike: { onLike(sequence) },
-                            onSave: { onSave(sequence) }
+                            onLike: { requirePremium { onLike(sequence) } },
+                            onSave: { requirePremium { onSave(sequence) } }
                         )
                     }
                 }
@@ -1396,6 +1411,7 @@ struct AllSequencesView: View {
                     }
                 }
             }
+            .paywallSheet(for: $premiumAction)
         }
     }
 }

@@ -3,11 +3,13 @@
 //  test_yoga_ios
 //
 
+import FirebaseFirestore
 import Foundation
 import StoreKit
 
 /// Whether the user has YogaGeek Premium, which unlocks building sequences and opening community sequences.
-/// Status comes from the App Store, so it follows the Apple ID rather than the signed-in account.
+/// It comes from the App Store (following the Apple ID) or from a subscription the signed-in account
+/// started on yogatechie.com, which the server records in billing/{uid}.
 @Observable
 class SubscriptionService {
     static let shared = SubscriptionService()
@@ -15,13 +17,18 @@ class SubscriptionService {
     static let termsURL = URL(string: "https://yogatechie.com/terms.html")!
     static let privacyURL = URL(string: "https://yogatechie.com/privacy.html")!
 
-    private(set) var isPremium = false
+    /// Subscribed through the App Store
+    private(set) var hasAppStoreSubscription = false
+    /// Subscribed on the website with the signed-in account
+    private(set) var hasWebSubscription = false
+    var isPremium: Bool { hasAppStoreSubscription || hasWebSubscription }
     /// False until the first status check finishes, so locked screens don't flash before it's known
     private(set) var hasLoadedStatus = false
     /// The App Store gives the free month once per Apple ID
     private(set) var isEligibleForFreeTrial = true
 
     private var updatesTask: Task<Void, Never>?
+    private var webListener: ListenerRegistration?
 
     private init() {}
 
@@ -50,13 +57,31 @@ class SubscriptionService {
                 hasActiveSubscription = true
             }
         }
-        isPremium = hasActiveSubscription
+        hasAppStoreSubscription = hasActiveSubscription
         hasLoadedStatus = true
 
         if !hasActiveSubscription,
            let product = try? await Product.products(for: [Self.premiumProductID]).first,
            let subscription = product.subscription {
             isEligibleForFreeTrial = await subscription.isEligibleForIntroOffer
+        }
+    }
+
+    /// Follows the account's website subscription; nil (signed out) stops following it
+    func followWebSubscription(userId: String?) {
+        webListener?.remove()
+        webListener = nil
+        hasWebSubscription = false
+        guard let userId else { return }
+        webListener = Firestore.firestore().collection("billing").document(userId).addSnapshotListener { [weak self] snapshot, error in
+            if let error {
+                print("[SubscriptionService] Web subscription listener failed: \(error.localizedDescription)")
+                return
+            }
+            let premium = snapshot?.data()?["premium"] as? Bool ?? false
+            Task { @MainActor in
+                self?.hasWebSubscription = premium
+            }
         }
     }
 

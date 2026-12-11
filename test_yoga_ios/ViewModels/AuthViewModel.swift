@@ -27,6 +27,8 @@ class AuthViewModel {
     private func setupAuthStateListener() {
         authStateHandle = AuthService.shared.addAuthStateListener { [weak self] user in
             Task { @MainActor in
+                // A Premium subscription bought on the website belongs to the account
+                SubscriptionService.shared.followWebSubscription(userId: user?.uid)
                 guard let self, !self.isCreatingAccount else { return }
                 self.currentUser = user
                 self.isSignedIn = user != nil

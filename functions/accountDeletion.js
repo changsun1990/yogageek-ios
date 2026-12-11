@@ -6,7 +6,7 @@ const NOT_FOUND = 5;
 /**
  * Deletes everything a user saved: their profile, private sequences and groups, the sequences and
  * discussions they shared (with every comment under them), their comments and replies on other
- * people's, and their likes and saves. Safe to run again if it stops partway.
+ * people's, their likes and saves, and their subscription record. Safe to run again if it stops partway.
  */
 async function deleteUserData(uid) {
   const db = getFirestore();
@@ -42,6 +42,8 @@ async function deleteUserData(uid) {
     (ids ?? []).map((id) => decrement(db.collection(collection).doc(id), counter, 1))));
 
   await db.recursiveDelete(profileRef);
+  // Their subscription record; the Stripe customer itself is removed before this runs
+  await db.recursiveDelete(db.collection("billing").doc(uid));
 }
 
 /**

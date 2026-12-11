@@ -54,7 +54,9 @@ class PoseService {
                 // Format: https://storage.googleapis.com/bucket/path/image.jpg
                 let remainder = imageURL.dropFirst(storagePrefix.count)
                 let bucket = String(remainder[..<slashIndex])
-                let path = String(remainder[remainder.index(after: slashIndex)...])
+                // Some stored links are already percent-encoded ("%28" for "("), so decode first to avoid encoding twice
+                let rawPath = String(remainder[remainder.index(after: slashIndex)...])
+                let path = rawPath.removingPercentEncoding ?? rawPath
                 let encodedPath = path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed)?
                     .replacingOccurrences(of: "/", with: "%2F") ?? path
                 imageURL = "https://firebasestorage.googleapis.com/v0/b/\(bucket)/o/\(encodedPath)?alt=media"
@@ -63,7 +65,9 @@ class PoseService {
                 // Format: gs://bucket/path/image.jpg
                 let remainder = imageURL.dropFirst(gsPrefix.count)
                 let bucket = String(remainder[..<slashIndex])
-                let path = String(remainder[remainder.index(after: slashIndex)...])
+                // Some stored links are already percent-encoded ("%28" for "("), so decode first to avoid encoding twice
+                let rawPath = String(remainder[remainder.index(after: slashIndex)...])
+                let path = rawPath.removingPercentEncoding ?? rawPath
                 let encodedPath = path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed)?
                     .replacingOccurrences(of: "/", with: "%2F") ?? path
                 imageURL = "https://firebasestorage.googleapis.com/v0/b/\(bucket)/o/\(encodedPath)?alt=media"

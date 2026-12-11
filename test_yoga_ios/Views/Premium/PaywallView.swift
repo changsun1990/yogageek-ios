@@ -38,7 +38,7 @@ struct PaywallView: View {
                     PremiumFeatureRow(
                         icon: "person.3",
                         title: "Community sequences",
-                        detail: "Open, practice and save the sequences other yogis share."
+                        detail: "Open, practice, like and save the sequences other yogis share."
                     )
                     PremiumFeatureRow(
                         icon: "timer",
@@ -47,7 +47,7 @@ struct PaywallView: View {
                     )
                 }
 
-                Text("Exploring the pose library is always free.")
+                Text("Exploring every pose and joining community discussions are always free.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

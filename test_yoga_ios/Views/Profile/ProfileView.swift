@@ -45,8 +45,11 @@ struct ProfileView: View {
         let message = "This permanently deletes your account, your profile and sequences, and everything you've shared, posted or commented in the community. This can't be undone."
         var parts = [message]
         // App Review requires telling subscribers that deleting the account doesn't stop billing
-        if subscription.isPremium {
+        if subscription.hasAppStoreSubscription {
             parts.append("This doesn't cancel YogaGeek Premium. To stop being charged, cancel it in Settings → your name → Subscriptions.")
+        }
+        if subscription.hasWebSubscription {
+            parts.append("Your Premium subscription from yogatechie.com is cancelled with it.")
         }
         if authViewModel?.currentUser?.providerData.contains(where: { $0.providerID == "apple.com" }) ?? false {
             parts.append("You'll be asked to confirm with your Apple ID.")
@@ -321,7 +324,7 @@ struct ProfileView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("YogaGeek Premium")
                     .font(.yogaHeadline())
-                Text(subscription.isPremium ? "Active" : "Build sequences and practice community sequences")
+                Text(subscription.hasAppStoreSubscription ? "Active" : subscription.hasWebSubscription ? "Active · manage it on yogatechie.com" : "Build sequences and practice community sequences")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -329,19 +332,22 @@ struct ProfileView: View {
 
             Spacer()
 
-            Button {
-                if subscription.isPremium {
-                    showingManageSubscription = true
-                } else {
-                    showingPaywall = true
+            // A website subscription is managed on the website, so there's nothing for Apple's sheet to show
+            if !(subscription.hasWebSubscription && !subscription.hasAppStoreSubscription) {
+                Button {
+                    if subscription.isPremium {
+                        showingManageSubscription = true
+                    } else {
+                        showingPaywall = true
+                    }
+                } label: {
+                    Text(subscription.isPremium ? "Manage" : subscription.isEligibleForFreeTrial ? "Try Free" : "Subscribe")
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
                 }
-            } label: {
-                Text(subscription.isPremium ? "Manage" : subscription.isEligibleForFreeTrial ? "Try Free" : "Subscribe")
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
+                .buttonStyle(.borderedProminent)
+                .tint(Color.yogaPrimary)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Color.yogaPrimary)
         }
         .padding()
         .background(Color.yogaCardBackground)
