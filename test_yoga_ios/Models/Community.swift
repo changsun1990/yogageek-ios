@@ -78,6 +78,9 @@ struct SharedSequence: Identifiable, Codable {
         self.savesCount = savesCount
         self.commentsCount = commentsCount
     }
+
+    /// The YogaGeek Team's welcome sequence, which everyone can open and practice without Premium
+    var isWelcome: Bool { id == "welcome" }
 }
 
 // MARK: - Community Post

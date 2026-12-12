@@ -32,9 +32,13 @@ struct CommunityView: View {
         }
     }
 
-    /// Opening a community sequence is part of Premium; after subscribing it opens right away
+    /// Opening a community sequence is part of Premium, except the welcome sequence; after subscribing it opens right away
     private func open(_ sequence: SharedSequence) {
-        requirePremium { selectedSequence = sequence }
+        if sequence.isWelcome {
+            selectedSequence = sequence
+        } else {
+            requirePremium { selectedSequence = sequence }
+        }
     }
 
     var body: some View {
@@ -634,9 +638,32 @@ struct SharedSequenceDetailView: View {
     @State private var newComment = ""
     @State private var replyingTo: SequenceComment?
     @State private var replyText = ""
+    @State private var showingPractice = false
+    @State private var premiumAction: PremiumAction?
 
     private var comments: [SequenceComment] {
         communityViewModel.commentsCache[sharedSequence.id] ?? []
+    }
+
+    private var isPremium: Bool { SubscriptionService.shared.isPremium }
+
+    /// Free users can open the welcome sequence, but saving, liking and comments stay part of Premium;
+    /// this sheet shows the paywall itself, since the screen under it can't
+    private func requirePremium(_ perform: @escaping () -> Void) {
+        if isPremium {
+            perform()
+        } else {
+            premiumAction = PremiumAction(perform: perform)
+        }
+    }
+
+    private func showSaveDialog() {
+        requirePremium {
+            if selectedGroup.isEmpty && !availableGroups.isEmpty {
+                selectedGroup = availableGroups.first ?? "My Sequences"
+            }
+            showingSaveDialog = true
+        }
     }
 
     var body: some View {
@@ -653,7 +680,9 @@ struct SharedSequenceDetailView: View {
                     sectionsView
 
                     // Comments
-                    commentsSection
+                    if isPremium {
+                        commentsSection
+                    }
                 }
                 .padding()
             }
@@ -668,34 +697,43 @@ struct SharedSequenceDetailView: View {
                 }
 
                 ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        if selectedGroup.isEmpty && !availableGroups.isEmpty {
-                            selectedGroup = availableGroups.first ?? "My Sequences"
-                        }
-                        showingSaveDialog = true
-                    } label: {
+                    Button(action: showSaveDialog) {
                         Label("Save", systemImage: "square.and.arrow.down")
                     }
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                Button {
-                    if selectedGroup.isEmpty && !availableGroups.isEmpty {
-                        selectedGroup = availableGroups.first ?? "My Sequences"
+                HStack(spacing: 12) {
+                    Button {
+                        showingPractice = true
+                    } label: {
+                        Label("Practice", systemImage: "play.fill")
+                            .font(.yogaHeadline())
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(Color.yogaPrimary)
+                            .foregroundStyle(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
-                    showingSaveDialog = true
-                } label: {
-                    Label("Save to My Sequences", systemImage: "square.and.arrow.down")
-                        .font(.yogaHeadline())
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color.yogaPrimary)
-                        .foregroundStyle(.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .disabled(sharedSequence.sequence.totalPoseCount == 0)
+
+                    Button(action: showSaveDialog) {
+                        Label("Save", systemImage: "square.and.arrow.down")
+                            .font(.yogaHeadline())
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(Color.yogaPrimary.opacity(0.12))
+                            .foregroundStyle(Color.yogaPrimary)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
                 }
                 .padding()
                 .background(.ultraThinMaterial)
             }
+            .fullScreenCover(isPresented: $showingPractice) {
+                PracticeView(sequence: sharedSequence.sequence, poses: poses)
+            }
+            .paywallSheet(for: $premiumAction)
             .sheet(isPresented: $showingSaveDialog) {
                 SaveToGroupSheet(
                     sequenceName: sharedSequence.sequence.name,
@@ -724,7 +762,9 @@ struct SharedSequenceDetailView: View {
                 }
             }
             .onAppear {
-                communityViewModel.loadComments(for: sharedSequence.id)
+                if isPremium {
+                    communityViewModel.loadComments(for: sharedSequence.id)
+                }
             }
             .onDisappear {
                 communityViewModel.unloadComments(for: sharedSequence.id)
@@ -762,7 +802,7 @@ struct SharedSequenceDetailView: View {
     private var actionButtons: some View {
         HStack(spacing: 16) {
             // Like button
-            Button(action: onLike) {
+            Button { requirePremium(onLike) } label: {
                 VStack(spacing: 4) {
                     Image(systemName: isLiked ? "heart.fill" : "heart")
                         .font(.title2)
@@ -779,7 +819,7 @@ struct SharedSequenceDetailView: View {
             .buttonStyle(.plain)
 
             // Save button
-            Button(action: onSave) {
+            Button { requirePremium(onSave) } label: {
                 VStack(spacing: 4) {
                     Image(systemName: isSaved ? "bookmark.fill" : "bookmark")
                         .font(.title2)

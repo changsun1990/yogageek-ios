@@ -326,7 +326,11 @@ struct HomeView: View {
                     ForEach(recentCommunitySequences) { shared in
                         HomeCommunityCard(sharedSequence: shared)
                             .onTapGesture {
-                                requirePremium { selectedSharedSequence = shared }
+                                if shared.isWelcome {
+                                    selectedSharedSequence = shared
+                                } else {
+                                    requirePremium { selectedSharedSequence = shared }
+                                }
                             }
                     }
                 }
