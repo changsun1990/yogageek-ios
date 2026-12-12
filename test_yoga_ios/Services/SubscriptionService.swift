@@ -19,8 +19,10 @@ class SubscriptionService {
 
     /// Subscribed through the App Store
     private(set) var hasAppStoreSubscription = false
-    /// Subscribed on the website with the signed-in account
+    /// Subscribed on the website with the signed-in account, or given Premium as a beta tester
     private(set) var hasWebSubscription = false
+    /// A beta tester: Premium is free with a code redeemed on yogatechie.com
+    private(set) var hasBetaAccess = false
     var isPremium: Bool { hasAppStoreSubscription || hasWebSubscription }
     /// False until the first status check finishes, so locked screens don't flash before it's known
     private(set) var hasLoadedStatus = false
@@ -72,6 +74,7 @@ class SubscriptionService {
         webListener?.remove()
         webListener = nil
         hasWebSubscription = false
+        hasBetaAccess = false
         guard let userId else { return }
         webListener = Firestore.firestore().collection("billing").document(userId).addSnapshotListener { [weak self] snapshot, error in
             if let error {
@@ -79,8 +82,10 @@ class SubscriptionService {
                 return
             }
             let premium = snapshot?.data()?["premium"] as? Bool ?? false
+            let beta = snapshot?.data()?["beta"] as? Bool ?? false
             Task { @MainActor in
                 self?.hasWebSubscription = premium
+                self?.hasBetaAccess = premium && beta
             }
         }
     }

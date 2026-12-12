@@ -121,6 +121,20 @@ exports.createBillingPortalSession = onCall(
   },
 );
 
+/** Turns on free Premium for a beta tester, with a single-use code from beta_codes */
+exports.redeemBetaCode = onCall(
+  { enforceAppCheck: true, maxInstances: 5, memory: "256MiB", secrets: [STRIPE_SECRET_KEY] },
+  async (request) => {
+    try {
+      return await billing.redeemBetaCode(billing.stripeClient(STRIPE_SECRET_KEY.value()), request);
+    } catch (error) {
+      if (error instanceof HttpsError) throw error;
+      logger.error("Redeeming a beta code failed", { uid: request.auth?.uid, error: error.message });
+      throw new HttpsError("internal", "The code couldn't be used right now. Please try again.");
+    }
+  },
+);
+
 /** Stripe calls this for every subscription change; it keeps billing/{uid} current. Signed by Stripe, so no App Check */
 /** A developer token that lets the website play Apple Music for someone who connects their account */
 exports.appleMusicToken = onCall(

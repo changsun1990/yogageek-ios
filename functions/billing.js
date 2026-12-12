@@ -3,6 +3,7 @@
  * The website starts Stripe Checkout and opens Stripe's billing portal through the callable functions here;
  * Stripe reports every change to the webhook, which keeps billing/{uid} current. That document is what the
  * website and the iPhone app read to know whether an account has Premium; only the server writes it.
+ * Beta testers get Premium free with a single-use code from beta_codes/{code} instead (made with beta_codes.py).
  */
 const Stripe = require("stripe");
 const { HttpsError } = require("firebase-functions/v2/https");
@@ -131,7 +132,8 @@ async function syncSubscription(stripe, subscriptionId) {
   // Newer Stripe API versions keep the billing period on the subscription's items
   const periodEnd = subscription.current_period_end ?? subscription.items?.data?.[0]?.current_period_end;
   await ref.set({
-    premium: PREMIUM_STATUSES.has(subscription.status),
+    // A beta tester keeps Premium whatever happens to a subscription they had before
+    premium: current.beta === true || PREMIUM_STATUSES.has(subscription.status),
     status: subscription.status,
     source: "stripe",
     stripeCustomerId: subscription.customer,
@@ -195,6 +197,50 @@ async function deleteStripeCustomer(stripe, uid) {
   });
 }
 
+/** Codes are handed out like "BETA-7KQ4-M2XP" and kept without dashes; people may type them in any case */
+const betaCodeID = (value) => (typeof value === "string" ? value.toUpperCase().replace(/[^A-Z0-9]/g, "") : "");
+
+/**
+ * Turns on free Premium for a beta tester. Each code works for one account; using it again on that account is
+ * harmless. A web subscription the tester already has stops renewing, so they're never charged.
+ */
+async function redeemBetaCode(stripe, request) {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to use a beta code.");
+  const uid = request.auth.uid;
+  const code = betaCodeID(request.data?.code);
+  if (!code) throw new HttpsError("invalid-argument", "Enter your beta code.");
+
+  const db = getFirestore();
+  const codeRef = db.doc(`beta_codes/${code}`);
+  const renewing = await db.runTransaction(async (transaction) => {
+    const [codeSnap, billingSnap] = await Promise.all([transaction.get(codeRef), transaction.get(billingDoc(uid))]);
+    const betaCode = codeSnap.data();
+    if (!betaCode || betaCode.revoked) throw new HttpsError("not-found", "That code isn't valid. Check it and try again.");
+    if (betaCode.redeemedBy && betaCode.redeemedBy !== uid) throw new HttpsError("already-exists", "That code has already been used.");
+    const current = billingSnap.data() ?? {};
+    // Someone who's already a tester keeps their code, and this one stays free for someone else
+    if (current.beta && current.betaCode !== code) return null;
+
+    if (!betaCode.redeemedBy) transaction.update(codeRef, { redeemedBy: uid, redeemedAt: FieldValue.serverTimestamp() });
+    transaction.set(billingDoc(uid), {
+      premium: true,
+      beta: true,
+      betaCode: code,
+      betaSince: current.betaSince ?? FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    const subscribed = current.subscriptionId && PREMIUM_STATUSES.has(current.status) && !current.cancelAtPeriodEnd;
+    return subscribed ? current.subscriptionId : null;
+  });
+
+  if (renewing) {
+    // Premium stays on through the beta; the webhook records the change
+    await stripe.subscriptions.update(renewing, { cancel_at_period_end: true });
+  }
+  logger.info("Beta code redeemed", { uid, code, stoppedRenewal: Boolean(renewing) });
+  return { beta: true };
+}
+
 const stripeClient = (secretKey) => new Stripe(secretKey);
 
-module.exports = { stripeClient, createCheckoutSession, createBillingPortalSession, handleWebhook, deleteStripeCustomer };
+module.exports = { stripeClient, createCheckoutSession, createBillingPortalSession, handleWebhook, deleteStripeCustomer, redeemBetaCode };

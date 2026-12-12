@@ -48,7 +48,7 @@ struct ProfileView: View {
         if subscription.hasAppStoreSubscription {
             parts.append("This doesn't cancel YogaGeek Premium. To stop being charged, cancel it in Settings → your name → Subscriptions.")
         }
-        if subscription.hasWebSubscription {
+        if subscription.hasWebSubscription && !subscription.hasBetaAccess {
             parts.append("Your Premium subscription from yogatechie.com is cancelled with it.")
         }
         if authViewModel?.currentUser?.providerData.contains(where: { $0.providerID == "apple.com" }) ?? false {
@@ -324,7 +324,7 @@ struct ProfileView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("YogaGeek Premium")
                     .font(.yogaHeadline())
-                Text(subscription.hasAppStoreSubscription ? "Active" : subscription.hasWebSubscription ? "Active · manage it on yogatechie.com" : "Build sequences and practice community sequences")
+                Text(subscription.hasAppStoreSubscription ? "Active" : subscription.hasBetaAccess ? "Free beta access" : subscription.hasWebSubscription ? "Active · manage it on yogatechie.com" : "Build sequences and practice community sequences")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
