@@ -145,10 +145,25 @@ async function syncSubscription(stripe, subscriptionId) {
   logger.info("Subscription synced", { uid, status: subscription.status });
 }
 
+/**
+ * The checked event's type and the ID of the object it's about. Stripe sends either full events or thin ones that
+ * only name the object (the live destination uses thin ones, and a destination's payload style can't be changed)
+ */
+function readEvent(stripe, webhookSecret, req) {
+  const signature = req.headers["stripe-signature"];
+  if (JSON.parse(req.rawBody).object === "v2.core.event") {
+    const notification = stripe.parseEventNotification(req.rawBody, signature, webhookSecret);
+    // Thin events about Stripe's v1 objects are named like "v1.customer.subscription.updated"
+    return { type: notification.type.replace(/^v1\./, ""), objectId: notification.related_object?.id };
+  }
+  const event = stripe.webhooks.constructEvent(req.rawBody, signature, webhookSecret);
+  return { type: event.type, objectId: event.data.object.id };
+}
+
 async function handleWebhook(stripe, webhookSecret, req, res) {
   let event;
   try {
-    event = stripe.webhooks.constructEvent(req.rawBody, req.headers["stripe-signature"], webhookSecret);
+    event = readEvent(stripe, webhookSecret, req);
   } catch (error) {
     logger.warn("Webhook signature check failed", { error: error.message });
     res.status(400).send("Bad signature");
@@ -156,9 +171,11 @@ async function handleWebhook(stripe, webhookSecret, req, res) {
   }
   try {
     if (event.type.startsWith("customer.subscription.")) {
-      await syncSubscription(stripe, event.data.object.id);
-    } else if (event.type === "checkout.session.completed" && event.data.object.subscription) {
-      await syncSubscription(stripe, event.data.object.subscription);
+      await syncSubscription(stripe, event.objectId);
+    } else if (event.type === "checkout.session.completed") {
+      // Thin events don't carry the session, so it's read from Stripe
+      const session = await stripe.checkout.sessions.retrieve(event.objectId);
+      if (session.subscription) await syncSubscription(stripe, session.subscription);
     }
     res.json({ received: true });
   } catch (error) {
