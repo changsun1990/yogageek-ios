@@ -1,5 +1,6 @@
 /**
- * YogaGeek Premium on the web, through Stripe: $4.99/month, with a 30-day free trial once per account.
+ * YogaGeek Premium on the web, through Stripe: $4.99/month, with a 30-day free trial once per account that starts
+ * without a card (it ends unless one is added in Stripe's billing page by then).
  * The website starts Stripe Checkout and opens Stripe's billing portal through the callable functions here;
  * Stripe reports every change to the webhook, which keeps billing/{uid} current. That document is what the
  * website and the iPhone app read to know whether an account has Premium; only the server writes it.
@@ -65,11 +66,15 @@ async function createCheckoutSession(stripe, priceId, request) {
     customer,
     client_reference_id: uid,
     line_items: [{ price: priceId, quantity: 1 }],
-    // A card is required to start the trial, like Apple's free trial; it's charged only after the 30 days
-    payment_method_collection: "always",
+    // The free month starts without a card; Checkout asks for one only when something is due today
+    payment_method_collection: "if_required",
     subscription_data: {
       metadata: { firebaseUID: uid },
-      ...(billing.trialUsed ? {} : { trial_period_days: TRIAL_DAYS }),
+      ...(billing.trialUsed ? {} : {
+        trial_period_days: TRIAL_DAYS,
+        // Still no card when the month ends: the subscription ends instead of billing
+        trial_settings: { end_behavior: { missing_payment_method: "cancel" } },
+      }),
     },
     success_url: `${base}#/premium?checkout=success${nextParam}`,
     cancel_url: `${base}#/premium?checkout=cancel${nextParam}`,
@@ -110,6 +115,13 @@ async function createBillingPortalSession(stripe, request) {
 
 const toTimestamp = (seconds) => (typeof seconds === "number" ? Timestamp.fromMillis(seconds * 1000) : null);
 
+/** Whether the subscription has a card to charge when the free month ends, its own or the customer's default */
+async function hasPaymentMethod(stripe, subscription) {
+  if (subscription.default_payment_method || subscription.default_source) return true;
+  const customer = await stripe.customers.retrieve(subscription.customer);
+  return Boolean(!customer.deleted && (customer.invoice_settings?.default_payment_method || customer.default_source));
+}
+
 /** Copies a subscription's current state into billing/{uid} */
 async function syncSubscription(stripe, subscriptionId) {
   // Read fresh, since Stripe's events can arrive out of order
@@ -140,11 +152,18 @@ async function syncSubscription(stripe, subscriptionId) {
     subscriptionId: subscription.id,
     currentPeriodEnd: toTimestamp(periodEnd),
     trialEnd: toTimestamp(subscription.trial_end),
+    hasPaymentMethod: await hasPaymentMethod(stripe, subscription),
     cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end || subscription.cancel_at),
     trialUsed: Boolean(current.trialUsed || subscription.trial_start),
     updatedAt: FieldValue.serverTimestamp(),
   }, { merge: true });
   logger.info("Subscription synced", { uid, status: subscription.status });
+}
+
+/** A card added in Stripe's billing page changes the customer, not always the subscription, so its newest one is synced */
+async function syncCustomer(stripe, customerId) {
+  const { data } = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 1 });
+  if (data[0]) await syncSubscription(stripe, data[0].id);
 }
 
 /**
@@ -178,6 +197,8 @@ async function handleWebhook(stripe, webhookSecret, req, res) {
       // Thin events don't carry the session, so it's read from Stripe
       const session = await stripe.checkout.sessions.retrieve(event.objectId);
       if (session.subscription) await syncSubscription(stripe, session.subscription);
+    } else if (event.type === "customer.updated") {
+      await syncCustomer(stripe, event.objectId);
     }
     res.json({ received: true });
   } catch (error) {
