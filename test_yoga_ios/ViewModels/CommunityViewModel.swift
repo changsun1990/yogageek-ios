@@ -18,7 +18,9 @@ class CommunityViewModel: @unchecked Sendable {
 
     /// People this user blocked, by id, with the name they had then
     private(set) var blockedUsers: [String: String] = [:]
-    private(set) var reportedContentIds: Set<String> = []
+    /// Where each piece of content this user reported is stored, as in "posts/abc": an ID alone isn't enough,
+    /// since a post and a shared sequence can have the same one
+    private(set) var reportedContentPaths: Set<String> = []
     /// Posting, commenting and sharing wait until the community guidelines are agreed to
     private(set) var hasAcceptedGuidelines = false
 
@@ -26,33 +28,33 @@ class CommunityViewModel: @unchecked Sendable {
     private var userName: String?
 
     var sharedSequences: [SharedSequence] {
-        allSharedSequences.filter { isShown(authorId: $0.authorId, contentId: $0.id) }
+        allSharedSequences.filter { isShown(CommunityContent($0)) }
     }
 
     var posts: [CommunityPost] {
-        allPosts.filter { isShown(authorId: $0.authorId, contentId: $0.id) }
+        allPosts.filter { isShown(CommunityContent($0)) }
     }
 
     func comments(for sequenceId: String) -> [SequenceComment] {
-        visible(commentsCache[sequenceId] ?? [])
+        visibleComments(commentsCache[sequenceId] ?? [], onSequence: sequenceId)
     }
 
     func replies(for postId: String) -> [SequenceComment] {
-        visible(repliesCache[postId] ?? [])
+        (repliesCache[postId] ?? []).filter { isShown(CommunityContent(reply: $0, onPost: postId)) }
     }
 
-    private func visible(_ comments: [SequenceComment]) -> [SequenceComment] {
+    private func visibleComments(_ comments: [SequenceComment], onSequence sequenceId: String) -> [SequenceComment] {
         comments
-            .filter { isShown(authorId: $0.authorId, contentId: $0.id) }
+            .filter { isShown(CommunityContent(comment: $0, onSequence: sequenceId)) }
             .map { comment in
                 var comment = comment
-                comment.replies = visible(comment.replies)
+                comment.replies = visibleComments(comment.replies, onSequence: sequenceId)
                 return comment
             }
     }
 
-    private func isShown(authorId: String, contentId: String) -> Bool {
-        blockedUsers[authorId] == nil && !reportedContentIds.contains(contentId)
+    private func isShown(_ content: CommunityContent) -> Bool {
+        blockedUsers[content.authorId] == nil && !reportedContentPaths.contains(content.path)
     }
 
     /// Whether this user wrote it: theirs can be deleted, anyone else's reported or blocked
@@ -236,7 +238,7 @@ class CommunityViewModel: @unchecked Sendable {
 
     func updateSafety(from profile: UserProfile) {
         blockedUsers = profile.blockedUsers
-        reportedContentIds = profile.reportedContentIds
+        reportedContentPaths = profile.reportedContentPaths
         hasAcceptedGuidelines = profile.hasAcceptedCommunityGuidelines
     }
 
@@ -252,8 +254,8 @@ class CommunityViewModel: @unchecked Sendable {
     func report(_ content: CommunityContent, reason: ReportReason, details: String) async throws {
         guard let userId else { return }
         try await CommunityService.shared.report(content, reason: reason, details: details, reporterId: userId)
-        reportedContentIds.insert(content.id)
-        try? await UserService.shared.addReportedContent(content.id, userId: userId)
+        reportedContentPaths.insert(content.path)
+        try? await UserService.shared.addReportedContent(path: content.path, userId: userId)
     }
 
     func block(authorId: String, authorName: String) {

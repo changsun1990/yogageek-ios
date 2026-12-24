@@ -35,8 +35,8 @@ class UserProfile {
     // Community safety
     /// People this user blocked, by id, with the name they had then (Profile lists them to unblock)
     var blockedUsers: [String: String] = [:]
-    /// Community content this user reported, which they don't see again
-    var reportedContentIds: Set<String> = []
+    /// Where each piece of community content this user reported is stored; they don't see it again
+    var reportedContentPaths: Set<String> = []
     var hasAcceptedCommunityGuidelines = false
 
     init() {}
@@ -61,7 +61,7 @@ class UserProfile {
         likedPostIds = other.likedPostIds
         commentedPostIds = other.commentedPostIds
         blockedUsers = other.blockedUsers
-        reportedContentIds = other.reportedContentIds
+        reportedContentPaths = other.reportedContentPaths
         hasAcceptedCommunityGuidelines = other.hasAcceptedCommunityGuidelines
     }
 }

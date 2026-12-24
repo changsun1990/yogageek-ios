@@ -31,7 +31,7 @@ def get_report(report_id):
 
 def close_reports(path, status):
     """Closes every open report of the content at path"""
-    for snap in db.collection(REPORTS).where('path', '==', path).where('status', '==', 'open').stream():
+    for snap in db.collection(REPORTS).where(filter=firestore.FieldFilter('path', '==', path)).where(filter=firestore.FieldFilter('status', '==', 'open')).stream():
         snap.reference.update({'status': status, 'handledAt': firestore.SERVER_TIMESTAMP})
 
 
@@ -94,7 +94,7 @@ def ban(uid):
     for collection, kind, children, child_kind in [('shared_sequences', 'sharedSequence', 'comments', 'comment'),
                                                    ('posts', 'post', 'replies', 'reply')]:
         for parent in db.collection(collection).stream():
-            for child in parent.reference.collection(children).where('authorId', '==', uid).stream():
+            for child in parent.reference.collection(children).where(filter=firestore.FieldFilter('authorId', '==', uid)).stream():
                 path = child.reference.path
                 if parent.to_dict().get('authorId') != uid:
                     delete_content(path, child_kind)

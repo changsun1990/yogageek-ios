@@ -110,9 +110,10 @@ class UserService {
         ])
     }
 
-    func addReportedContent(_ contentId: String, userId: String) async throws {
+    /// Kept by where the content is stored, since a post and a shared sequence can share an ID
+    func addReportedContent(path: String, userId: String) async throws {
         try await db.collection(collectionName).document(userId).updateData([
-            "reportedContentIds": FieldValue.arrayUnion([contentId])
+            "reportedContentPaths": FieldValue.arrayUnion([path])
         ])
     }
 
@@ -144,7 +145,7 @@ class UserService {
         profile.likedPostIds = Set(data["likedPostIds"] as? [String] ?? [])
         profile.commentedPostIds = Set(data["commentedPostIds"] as? [String] ?? [])
         profile.blockedUsers = data["blockedUsers"] as? [String: String] ?? [:]
-        profile.reportedContentIds = Set(data["reportedContentIds"] as? [String] ?? [])
+        profile.reportedContentPaths = Set(data["reportedContentPaths"] as? [String] ?? [])
         profile.hasAcceptedCommunityGuidelines = data["communityGuidelinesAcceptedAt"] != nil
 
         if let timestamp = data["joinedDate"] as? Timestamp {
