@@ -13,7 +13,7 @@ import StoreKit
 @Observable
 class SubscriptionService {
     static let shared = SubscriptionService()
-    static let premiumProductID = "changsun.test-yoga-ios.premium.monthly"
+    static let premiumProductID = "com.yogatechie.yogageek.premium.monthly"
     static let termsURL = URL(string: "https://yogatechie.com/terms.html")!
     static let privacyURL = URL(string: "https://yogatechie.com/privacy.html")!
 

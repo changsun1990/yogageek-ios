@@ -100,11 +100,15 @@ class AuthService {
         GIDSignIn.sharedInstance.configuration = config
 
         guard let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-              let rootViewController = windowScene.keyWindow?.rootViewController else {
+              var presenter = windowScene.keyWindow?.rootViewController else {
             throw AuthError.unknown("No root view controller found")
         }
+        // Google's sheet goes over the sign-in sheet, which is already presented
+        while let presented = presenter.presentedViewController {
+            presenter = presented
+        }
 
-        let result = try await GIDSignIn.sharedInstance.signIn(withPresenting: rootViewController)
+        let result = try await GIDSignIn.sharedInstance.signIn(withPresenting: presenter)
 
         guard let idToken = result.user.idToken?.tokenString else {
             throw AuthError.unknown("Failed to get ID token from Google")

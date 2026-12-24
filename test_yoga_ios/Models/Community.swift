@@ -32,6 +32,13 @@ class UserProfile {
     var likedPostIds: Set<String> = []
     var commentedPostIds: Set<String> = []
 
+    // Community safety
+    /// People this user blocked, by id, with the name they had then (Profile lists them to unblock)
+    var blockedUsers: [String: String] = [:]
+    /// Community content this user reported, which they don't see again
+    var reportedContentIds: Set<String> = []
+    var hasAcceptedCommunityGuidelines = false
+
     init() {}
 
     func update(from other: UserProfile) {
@@ -53,6 +60,9 @@ class UserProfile {
         commentedSequenceIds = other.commentedSequenceIds
         likedPostIds = other.likedPostIds
         commentedPostIds = other.commentedPostIds
+        blockedUsers = other.blockedUsers
+        reportedContentIds = other.reportedContentIds
+        hasAcceptedCommunityGuidelines = other.hasAcceptedCommunityGuidelines
     }
 }
 
@@ -126,6 +136,97 @@ struct SequenceComment: Identifiable, Codable {
         self.createdAt = createdAt
         self.parentCommentId = parentCommentId
         self.replies = replies
+    }
+}
+
+// MARK: - Community Content
+
+/// A shared sequence, comment, discussion or reply: something people can report, or delete if it's theirs
+struct CommunityContent: Identifiable {
+    enum Kind: String {
+        case sharedSequence
+        case comment
+        case post
+        case reply
+    }
+
+    let kind: Kind
+    let id: String
+    /// Where it's stored, so a report leads straight to it
+    let path: String
+    let authorId: String
+    let authorName: String
+    /// What it says, kept with a report so it can be reviewed even if it's deleted
+    let text: String
+
+    init(_ shared: SharedSequence) {
+        kind = .sharedSequence
+        id = shared.id
+        path = "shared_sequences/\(shared.id)"
+        authorId = shared.authorId
+        authorName = shared.authorName
+        text = [shared.sequence.name, shared.sequence.description].filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+
+    init(_ post: CommunityPost) {
+        kind = .post
+        id = post.id
+        path = "posts/\(post.id)"
+        authorId = post.authorId
+        authorName = post.authorName
+        text = "\(post.title)\n\(post.content)"
+    }
+
+    /// A comment (or a reply to one) on a shared sequence
+    init(comment: SequenceComment, onSequence sequenceId: String) {
+        kind = .comment
+        id = comment.id
+        path = "shared_sequences/\(sequenceId)/comments/\(comment.id)"
+        authorId = comment.authorId
+        authorName = comment.authorName
+        text = comment.content
+    }
+
+    /// A reply in a discussion
+    init(reply: SequenceComment, onPost postId: String) {
+        kind = .reply
+        id = reply.id
+        path = "posts/\(postId)/replies/\(reply.id)"
+        authorId = reply.authorId
+        authorName = reply.authorName
+        text = reply.content
+    }
+
+    /// For the delete confirmation, as in "Delete this discussion?"
+    var noun: String {
+        switch kind {
+        case .sharedSequence: "shared sequence"
+        case .comment: "comment"
+        case .post: "discussion"
+        case .reply: "reply"
+        }
+    }
+}
+
+enum ReportReason: String, CaseIterable, Identifiable {
+    case spam
+    case harassment
+    case hate
+    case sexual
+    case violence
+    case other
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .spam: "Spam or scam"
+        case .harassment: "Harassment or bullying"
+        case .hate: "Hate speech"
+        case .sexual: "Sexual content"
+        case .violence: "Violence or dangerous acts"
+        case .other: "Something else"
+        }
     }
 }
 

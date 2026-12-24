@@ -20,6 +20,7 @@ struct CommunityView: View {
     @State private var showingAllDiscussions = false
     @State private var showingAllSequences = false
     @State private var premiumAction: PremiumAction?
+    @State private var guidelinesAction: GuidelinesAction?
 
     private var subscription: SubscriptionService { .shared }
 
@@ -30,6 +31,11 @@ struct CommunityView: View {
         } else {
             premiumAction = PremiumAction(perform: perform)
         }
+    }
+
+    /// Posting waits until the community guidelines are agreed to
+    private func requireGuidelines(_ perform: @escaping () -> Void) {
+        communityViewModel.requireGuidelines($guidelinesAction, perform)
     }
 
     /// Opening a community sequence is part of Premium, except the welcome sequence; after subscribing it opens right away
@@ -66,7 +72,7 @@ struct CommunityView: View {
                             Button {
                                 // Show sequence picker to share
                                 if let firstSequence = sequenceViewModel.sequences.first {
-                                    sequenceToShare = firstSequence
+                                    requireGuidelines { sequenceToShare = firstSequence }
                                 }
                             } label: {
                                 Label("Share Sequence", systemImage: "square.and.arrow.up")
@@ -74,7 +80,7 @@ struct CommunityView: View {
                         }
 
                         Button {
-                            showingNewPost = true
+                            requireGuidelines { showingNewPost = true }
                         } label: {
                             Label("Start Discussion", systemImage: "text.bubble")
                         }
@@ -123,7 +129,7 @@ struct CommunityView: View {
             }
             .sheet(isPresented: $showingAllDiscussions) {
                 AllDiscussionsView(
-                    posts: communityViewModel.posts,
+                    communityViewModel: communityViewModel,
                     onSelectPost: { post in
                         showingAllDiscussions = false
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
@@ -133,15 +139,16 @@ struct CommunityView: View {
                     onNewPost: {
                         showingAllDiscussions = false
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                            showingNewPost = true
+                            requireGuidelines { showingNewPost = true }
                         }
                     }
                 )
             }
             .paywallSheet(for: $premiumAction)
+            .communityGuidelinesSheet(for: $guidelinesAction, communityViewModel: communityViewModel)
             .sheet(isPresented: $showingAllSequences) {
                 AllSequencesView(
-                    sequences: communityViewModel.sharedSequences,
+                    communityViewModel: communityViewModel,
                     userProfile: userProfile,
                     onSelectSequence: { sequence in
                         showingAllSequences = false
@@ -169,7 +176,7 @@ struct CommunityView: View {
                 HStack(spacing: 12) {
                     ForEach(sequenceViewModel.sequences) { sequence in
                         ShareableSequenceCard(sequence: sequence) {
-                            sequenceToShare = sequence
+                            requireGuidelines { sequenceToShare = sequence }
                         }
                     }
                 }
@@ -216,7 +223,7 @@ struct CommunityView: View {
             } else {
                 LazyVStack(spacing: 12) {
                     ForEach(communityViewModel.posts.prefix(5)) { post in
-                        CommunityPostCard(post: post) {
+                        CommunityPostCard(post: post, communityViewModel: communityViewModel) {
                             selectedPost = post
                         }
                     }
@@ -280,6 +287,7 @@ struct CommunityView: View {
                     ForEach(communityViewModel.sharedSequences.prefix(5)) { sequence in
                         CommunitySequenceCard(
                             sequence: sequence,
+                            communityViewModel: communityViewModel,
                             isLiked: userProfile.likedSequenceIds.contains(sequence.id),
                             isSaved: userProfile.savedSequenceIds.contains(sequence.id),
                             onTap: { open(sequence) },
@@ -347,6 +355,7 @@ struct ShareableSequenceCard: View {
 
 struct CommunitySequenceCard: View {
     let sequence: SharedSequence
+    var communityViewModel: CommunityViewModel
     let isLiked: Bool
     let isSaved: Bool
     let onTap: () -> Void
@@ -355,26 +364,31 @@ struct CommunitySequenceCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Button(action: onTap) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(sequence.sequence.name)
-                            .font(.yogaHeadline())
-                            .foregroundStyle(.primary)
+            HStack(alignment: .top) {
+                Button(action: onTap) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(sequence.sequence.name)
+                                .font(.yogaHeadline())
+                                .foregroundStyle(.primary)
 
-                        Text("by \(sequence.authorName)")
+                            Text("by \(sequence.authorName)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Spacer()
+
+                        Image(systemName: "chevron.right")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-
-                    Spacer()
-
-                    Image(systemName: "chevron.right")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+
+                CommunityContentMenu(content: CommunityContent(sequence), communityViewModel: communityViewModel)
             }
-            .buttonStyle(.plain)
 
             if !sequence.sequence.description.isEmpty {
                 Text(sequence.sequence.description)
@@ -427,6 +441,8 @@ struct ShareSequenceView: View {
 
     @State private var isSharing = false
     @State private var shareDescription = ""
+    @State private var guidelinesAction: GuidelinesAction?
+    @State private var showingLanguageAlert = false
 
     var body: some View {
         NavigationStack {
@@ -483,10 +499,20 @@ struct ShareSequenceView: View {
                     }
                 }
             }
+            .communityGuidelinesSheet(for: $guidelinesAction, communityViewModel: communityViewModel)
+            .languageAlert(isPresented: $showingLanguageAlert)
         }
     }
 
     private func shareToCommmunity() {
+        guard ContentFilter.allows(sequence.name, shareDescription, sequence.description) else {
+            showingLanguageAlert = true
+            return
+        }
+        communityViewModel.requireGuidelines($guidelinesAction, share)
+    }
+
+    private func share() {
         isSharing = true
         Task {
             try? await communityViewModel.shareSequence(sequence, description: shareDescription)
@@ -500,14 +526,19 @@ struct ShareSequenceView: View {
 
 // MARK: - Share Section View
 
+/// Shares one section with the community, as a sequence of its own
 struct ShareSectionView: View {
     @Environment(\.dismiss) private var dismiss
     let section: YogaSection
     let poses: [Pose]
+    var communityViewModel: CommunityViewModel
     let onShare: () -> Void
 
     @State private var isSharing = false
     @State private var shareDescription = ""
+    @State private var guidelinesAction: GuidelinesAction?
+    @State private var showingLanguageAlert = false
+    @State private var shareFailed = false
 
     var body: some View {
         NavigationStack {
@@ -594,6 +625,13 @@ struct ShareSectionView: View {
                     }
                 }
             }
+            .communityGuidelinesSheet(for: $guidelinesAction, communityViewModel: communityViewModel)
+            .languageAlert(isPresented: $showingLanguageAlert)
+            .alert("Couldn't Share", isPresented: $shareFailed) {
+                Button("OK") {}
+            } message: {
+                Text("Please check your connection and try again.")
+            }
         }
     }
 
@@ -607,12 +645,29 @@ struct ShareSectionView: View {
     }
 
     private func shareToCommmunity() {
-        isSharing = true
+        guard ContentFilter.allows(section.name, shareDescription) else {
+            showingLanguageAlert = true
+            return
+        }
+        communityViewModel.requireGuidelines($guidelinesAction, share)
+    }
 
-        // Simulate sharing to server
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            isSharing = false
-            onShare()
+    private func share() {
+        isSharing = true
+        let sequence = YogaSequence(
+            name: section.name.isEmpty ? "Untitled Section" : section.name,
+            description: shareDescription,
+            sections: [section]
+        )
+        Task {
+            do {
+                try await communityViewModel.shareSequence(sequence, description: shareDescription)
+                isSharing = false
+                onShare()
+            } catch {
+                isSharing = false
+                shareFailed = true
+            }
         }
     }
 }
@@ -640,9 +695,11 @@ struct SharedSequenceDetailView: View {
     @State private var replyText = ""
     @State private var showingPractice = false
     @State private var premiumAction: PremiumAction?
+    @State private var guidelinesAction: GuidelinesAction?
+    @State private var showingLanguageAlert = false
 
     private var comments: [SequenceComment] {
-        communityViewModel.commentsCache[sharedSequence.id] ?? []
+        communityViewModel.comments(for: sharedSequence.id)
     }
 
     private var isPremium: Bool { SubscriptionService.shared.isPremium }
@@ -734,6 +791,8 @@ struct SharedSequenceDetailView: View {
                 PracticeView(sequence: sharedSequence.sequence, poses: poses)
             }
             .paywallSheet(for: $premiumAction)
+            .communityGuidelinesSheet(for: $guidelinesAction, communityViewModel: communityViewModel)
+            .languageAlert(isPresented: $showingLanguageAlert)
             .sheet(isPresented: $showingSaveDialog) {
                 SaveToGroupSheet(
                     sequenceName: sharedSequence.sequence.name,
@@ -774,8 +833,16 @@ struct SharedSequenceDetailView: View {
 
     private var headerSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(sharedSequence.sequence.name)
-                .font(.yogaTitle(22))
+            HStack(alignment: .top) {
+                Text(sharedSequence.sequence.name)
+                    .font(.yogaTitle(22))
+
+                Spacer()
+
+                CommunityContentMenu(content: CommunityContent(sharedSequence), communityViewModel: communityViewModel) {
+                    dismiss()
+                }
+            }
 
             Text("by \(sharedSequence.authorName)")
                 .font(.subheadline)
@@ -897,7 +964,11 @@ struct SharedSequenceDetailView: View {
                 ForEach(comments) { comment in
                     CommentCard(
                         comment: comment,
-                        onReply: { replyingTo = comment }
+                        sequenceId: sharedSequence.id,
+                        communityViewModel: communityViewModel,
+                        onReply: {
+                            communityViewModel.requireGuidelines($guidelinesAction) { replyingTo = comment }
+                        }
                     )
                 }
             }
@@ -916,8 +987,14 @@ struct SharedSequenceDetailView: View {
     }
 
     private func addComment() {
-        communityViewModel.addComment(sequenceId: sharedSequence.id, content: newComment)
-        newComment = ""
+        guard ContentFilter.allows(newComment) else {
+            showingLanguageAlert = true
+            return
+        }
+        communityViewModel.requireGuidelines($guidelinesAction) {
+            communityViewModel.addComment(sequenceId: sharedSequence.id, content: newComment)
+            newComment = ""
+        }
     }
 
     private func addReply(to comment: SequenceComment) {
@@ -932,6 +1009,8 @@ struct SharedSequenceDetailView: View {
 
 struct CommentCard: View {
     let comment: SequenceComment
+    let sequenceId: String
+    var communityViewModel: CommunityViewModel
     let onReply: () -> Void
 
     var body: some View {
@@ -960,6 +1039,11 @@ struct CommentCard: View {
                             .font(.caption)
                             .foregroundStyle(Color.yogaPrimary)
                     }
+
+                    CommunityContentMenu(
+                        content: CommunityContent(comment: comment, onSequence: sequenceId),
+                        communityViewModel: communityViewModel
+                    )
                 }
 
                 Text(comment.content)
@@ -984,6 +1068,13 @@ struct CommentCard: View {
                                     Text(reply.createdAt, style: .relative)
                                         .font(.caption2)
                                         .foregroundStyle(.secondary)
+
+                                    Spacer()
+
+                                    CommunityContentMenu(
+                                        content: CommunityContent(comment: reply, onSequence: sequenceId),
+                                        communityViewModel: communityViewModel
+                                    )
                                 }
 
                                 Text(reply.content)
@@ -1008,6 +1099,7 @@ struct ReplySheet: View {
     let comment: SequenceComment
     @Binding var replyText: String
     let onSubmit: () -> Void
+    @State private var showingLanguageAlert = false
 
     var body: some View {
         NavigationStack {
@@ -1045,11 +1137,16 @@ struct ReplySheet: View {
 
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Reply") {
-                        onSubmit()
+                        if ContentFilter.allows(replyText) {
+                            onSubmit()
+                        } else {
+                            showingLanguageAlert = true
+                        }
                     }
                     .disabled(replyText.isEmpty)
                 }
             }
+            .languageAlert(isPresented: $showingLanguageAlert)
         }
         .presentationDetents([.medium])
     }
@@ -1105,6 +1202,7 @@ struct SharedSectionCard: View {
 
 struct CommunityPostCard: View {
     let post: CommunityPost
+    var communityViewModel: CommunityViewModel
     let onTap: () -> Void
 
     var body: some View {
@@ -1115,6 +1213,8 @@ struct CommunityPostCard: View {
                     .fontWeight(.semibold)
                     .foregroundStyle(.primary)
                     .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.trailing, 28)
 
                 Text(post.content)
                     .font(.caption)
@@ -1141,6 +1241,10 @@ struct CommunityPostCard: View {
             .yogaCardShadow()
         }
         .buttonStyle(.plain)
+        .overlay(alignment: .topTrailing) {
+            CommunityContentMenu(content: CommunityContent(post), communityViewModel: communityViewModel)
+                .padding(6)
+        }
     }
 }
 
@@ -1154,6 +1258,7 @@ struct NewPostView: View {
     @State private var title = ""
     @State private var content = ""
     @State private var isPosting = false
+    @State private var showingLanguageAlert = false
 
     var body: some View {
         NavigationStack {
@@ -1200,10 +1305,15 @@ struct NewPostView: View {
                     }
                 }
             }
+            .languageAlert(isPresented: $showingLanguageAlert)
         }
     }
 
     private func submitPost() {
+        guard ContentFilter.allows(title, content) else {
+            showingLanguageAlert = true
+            return
+        }
         isPosting = true
         communityViewModel.createPost(title: title, content: content)
         isPosting = false
@@ -1222,9 +1332,11 @@ struct PostDetailView: View {
 
     @State private var newReply = ""
     @State private var isLiked = false
+    @State private var guidelinesAction: GuidelinesAction?
+    @State private var showingLanguageAlert = false
 
     private var replies: [SequenceComment] {
-        communityViewModel.repliesCache[post.id] ?? []
+        communityViewModel.replies(for: post.id)
     }
 
     var body: some View {
@@ -1233,9 +1345,17 @@ struct PostDetailView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     // Post header
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(post.title)
-                            .font(.title3)
-                            .fontWeight(.bold)
+                        HStack(alignment: .top) {
+                            Text(post.title)
+                                .font(.title3)
+                                .fontWeight(.bold)
+
+                            Spacer()
+
+                            CommunityContentMenu(content: CommunityContent(post), communityViewModel: communityViewModel) {
+                                onClose()
+                            }
+                        }
 
                         Text(post.content)
                             .font(.body)
@@ -1321,6 +1441,11 @@ struct PostDetailView: View {
                                         }
 
                                         Spacer()
+
+                                        CommunityContentMenu(
+                                            content: CommunityContent(reply: reply, onPost: post.id),
+                                            communityViewModel: communityViewModel
+                                        )
                                     }
 
                                     Text(reply.content)
@@ -1345,6 +1470,8 @@ struct PostDetailView: View {
                     }
                 }
             }
+            .communityGuidelinesSheet(for: $guidelinesAction, communityViewModel: communityViewModel)
+            .languageAlert(isPresented: $showingLanguageAlert)
             .onAppear {
                 isLiked = userProfile.likedPostIds.contains(post.id)
                 communityViewModel.loadReplies(for: post.id)
@@ -1356,9 +1483,15 @@ struct PostDetailView: View {
     }
 
     private func addReply() {
-        communityViewModel.addReply(postId: post.id, content: newReply)
-        userProfile.commentedPostIds.insert(post.id)
-        newReply = ""
+        guard ContentFilter.allows(newReply) else {
+            showingLanguageAlert = true
+            return
+        }
+        communityViewModel.requireGuidelines($guidelinesAction) {
+            communityViewModel.addReply(postId: post.id, content: newReply)
+            userProfile.commentedPostIds.insert(post.id)
+            newReply = ""
+        }
     }
 }
 
@@ -1366,7 +1499,7 @@ struct PostDetailView: View {
 
 struct AllDiscussionsView: View {
     @Environment(\.dismiss) private var dismiss
-    let posts: [CommunityPost]
+    var communityViewModel: CommunityViewModel
     let onSelectPost: (CommunityPost) -> Void
     let onNewPost: () -> Void
 
@@ -1374,8 +1507,8 @@ struct AllDiscussionsView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(spacing: 12) {
-                    ForEach(posts) { post in
-                        CommunityPostCard(post: post) {
+                    ForEach(communityViewModel.posts) { post in
+                        CommunityPostCard(post: post, communityViewModel: communityViewModel) {
                             onSelectPost(post)
                         }
                     }
@@ -1408,7 +1541,7 @@ struct AllDiscussionsView: View {
 
 struct AllSequencesView: View {
     @Environment(\.dismiss) private var dismiss
-    let sequences: [SharedSequence]
+    var communityViewModel: CommunityViewModel
     var userProfile: UserProfile
     let onSelectSequence: (SharedSequence) -> Void
     let onLike: (SharedSequence) -> Void
@@ -1428,9 +1561,10 @@ struct AllSequencesView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(spacing: 12) {
-                    ForEach(sequences) { sequence in
+                    ForEach(communityViewModel.sharedSequences) { sequence in
                         CommunitySequenceCard(
                             sequence: sequence,
+                            communityViewModel: communityViewModel,
                             isLiked: userProfile.likedSequenceIds.contains(sequence.id),
                             isSaved: userProfile.savedSequenceIds.contains(sequence.id),
                             onTap: { onSelectSequence(sequence) },

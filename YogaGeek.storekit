@@ -43,7 +43,7 @@
               "locale" : "en_US"
             }
           ],
-          "productID" : "changsun.test-yoga-ios.premium.monthly",
+          "productID" : "com.yogatechie.yogageek.premium.monthly",
           "recurringSubscriptionPeriod" : "P1M",
           "referenceName" : "Premium Monthly",
           "subscriptionGroupID" : "21614583",

@@ -9,7 +9,7 @@
 			<string>Editor</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>com.googleusercontent.apps.384033958600-ucf6d3r0l46f8g4t0jkgvl179voi0416</string>
+				<string>com.googleusercontent.apps.384033958600-ra75je8qa5np4000qvian2e6jjm241s5</string>
 			</array>
 		</dict>
 		<dict>
@@ -48,6 +48,8 @@
 	<key>FBSDKAemAutoSetupEnabled</key>
 	<false/>
 	<key>FBSDKAutoAppLinkEnabled</key>
+	<false/>
+	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>

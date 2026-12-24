@@ -215,6 +215,18 @@ class SequenceService {
         try await batch.commit()
     }
 
+    func deleteSharedSequence(_ sequenceId: String) async throws {
+        try await db.collection("shared_sequences").document(sequenceId).delete()
+    }
+
+    func deleteComment(sequenceId: String, commentId: String) async throws {
+        let batch = db.batch()
+        let sequenceRef = db.collection("shared_sequences").document(sequenceId)
+        batch.deleteDocument(sequenceRef.collection("comments").document(commentId))
+        batch.updateData(["commentsCount": FieldValue.increment(Int64(-1))], forDocument: sequenceRef)
+        try await batch.commit()
+    }
+
     // MARK: - Parsing Helpers
 
     static func parseSequence(from document: QueryDocumentSnapshot) -> YogaSequence? {

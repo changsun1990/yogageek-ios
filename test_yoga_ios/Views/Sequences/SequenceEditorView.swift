@@ -90,8 +90,8 @@ struct SequenceEditorView: View {
                     }
                 }
                 .sheet(isPresented: $showingShareSection) {
-                    if let section = sectionToShare {
-                        ShareSectionView(section: section, poses: poses) {
+                    if let section = sectionToShare, let communityViewModel {
+                        ShareSectionView(section: section, poses: poses, communityViewModel: communityViewModel) {
                             showingShareSection = false
                         }
                     }

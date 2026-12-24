@@ -104,6 +104,37 @@ class CommunityService {
         try await batch.commit()
     }
 
+    func deletePost(postId: String) async throws {
+        try await db.collection("posts").document(postId).delete()
+    }
+
+    func deleteReply(postId: String, replyId: String) async throws {
+        let batch = db.batch()
+        let postRef = db.collection("posts").document(postId)
+        batch.deleteDocument(postRef.collection("replies").document(replyId))
+        batch.updateData(["repliesCount": FieldValue.increment(Int64(-1))], forDocument: postRef)
+        try await batch.commit()
+    }
+
+    // MARK: - Reports
+
+    /// Only YogaGeek reads reports (with moderation.py); each is reviewed within a day
+    func report(_ content: CommunityContent, reason: ReportReason, details: String, reporterId: String) async throws {
+        try await db.collection("reports").document().setData([
+            "reporterId": reporterId,
+            "kind": content.kind.rawValue,
+            "contentId": content.id,
+            "path": content.path,
+            "authorId": content.authorId,
+            "authorName": content.authorName,
+            "text": String(content.text.prefix(2000)),
+            "reason": reason.rawValue,
+            "details": String(details.prefix(1000)),
+            "status": "open",
+            "createdAt": FieldValue.serverTimestamp()
+        ])
+    }
+
     // MARK: - Parsing
 
     static func parsePost(from document: QueryDocumentSnapshot) -> CommunityPost? {

@@ -31,6 +31,7 @@ struct ProfileView: View {
     @State private var isDeletingAccount = false
     @State private var showingDeleteAccountError = false
     @State private var showingAbout = false
+    @State private var showingBlockedUsers = false
     @State private var showingPaywall = false
     @State private var showingManageSubscription = false
 
@@ -124,6 +125,14 @@ struct ProfileView: View {
                             Label("Edit Profile", systemImage: "pencil")
                         }
 
+                        if communityViewModel != nil {
+                            Button {
+                                showingBlockedUsers = true
+                            } label: {
+                                Label("Blocked People", systemImage: "hand.raised")
+                            }
+                        }
+
                         if authViewModel != nil {
                             Divider()
 
@@ -181,6 +190,11 @@ struct ProfileView: View {
             }
             .sheet(isPresented: $showingAbout) {
                 AboutView()
+            }
+            .sheet(isPresented: $showingBlockedUsers) {
+                if let communityViewModel {
+                    BlockedUsersView(communityViewModel: communityViewModel)
+                }
             }
             .sheet(isPresented: $showingPaywall) {
                 PaywallView()
@@ -1120,9 +1134,10 @@ struct AboutView: View {
                 VStack(spacing: 24) {
                     // App icon + name
                     VStack(spacing: 12) {
-                        Image(systemName: "figure.yoga")
-                            .font(.system(size: 56))
-                            .foregroundStyle(Color.yogaPrimary)
+                        Image(.yogaGeekLogo)
+                            .resizable()
+                            .frame(width: 72, height: 72)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
 
                         Text("YogaGeek")
                             .font(.yogaTitle(28))
@@ -1155,6 +1170,16 @@ struct AboutView: View {
                         InfoRow(label: "Website", value: "yogatechie.com")
                         Divider().padding(.leading, 16)
                         InfoRow(label: "Support", value: "support@yogatechie.com")
+                    }
+                    .background(Color.yogaCardBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                    VStack(spacing: 0) {
+                        AboutLink(title: "Terms of Service", url: SubscriptionService.termsURL)
+                        Divider().padding(.leading, 16)
+                        AboutLink(title: "Privacy Policy", url: SubscriptionService.privacyURL)
+                        Divider().padding(.leading, 16)
+                        AboutLink(title: "Email Support", url: URL(string: "mailto:support@yogatechie.com")!)
                     }
                     .background(Color.yogaCardBackground)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -1197,4 +1222,25 @@ private struct InfoRow: View {
 
 #Preview {
     ProfileView(userProfile: UserProfile())
+}
+
+private struct AboutLink: View {
+    let title: String
+    let url: URL
+
+    var body: some View {
+        Link(destination: url) {
+            HStack {
+                Text(title)
+                    .foregroundStyle(.primary)
+                Spacer()
+                Image(systemName: "arrow.up.right")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .font(.subheadline)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+        }
+    }
 }

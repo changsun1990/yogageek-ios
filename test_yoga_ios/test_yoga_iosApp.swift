@@ -7,6 +7,7 @@
 
 import FacebookLogin
 import FirebaseAppCheck
+import FirebaseAuth
 import FirebaseCore
 import FirebaseCrashlytics
 import GoogleSignIn
@@ -38,30 +39,37 @@ struct test_yoga_iosApp: App {
 struct RootView: View {
     var authViewModel: AuthViewModel
     @Environment(\.scenePhase) private var scenePhase
+    @State private var selectedTab: AppTab = .home
+    @State private var authMode: AuthMode?
 
     var body: some View {
-        Group {
-            if authViewModel.isSignedIn {
-                MainTabView(authViewModel: authViewModel)
-            } else {
-                AuthContainerView(authViewModel: authViewModel)
+        // Anyone can look around, as on the website; signing in or out starts the tabs over with that
+        // account's data, on the tab they were using
+        MainTabView(authViewModel: authViewModel, selectedTab: $selectedTab)
+            .id(authViewModel.currentUser?.uid)
+            .environment(\.account, Account(isSignedIn: authViewModel.isSignedIn) { authMode = $0 })
+            .sheet(item: $authMode, onDismiss: authViewModel.clearError) { mode in
+                AuthContainerView(authViewModel: authViewModel, startWithSignUp: mode == .signUp) {
+                    authMode = nil
+                }
             }
-        }
-        .onOpenURL { url in
-            if url.scheme == "yogageek-spotify" {
-                MusicManager.shared.handleSpotifyURL(url)
-            } else if url.scheme?.hasPrefix("fb") == true {
-                ApplicationDelegate.shared.application(UIApplication.shared, open: url, options: [:])
-            } else {
-                GIDSignIn.sharedInstance.handle(url)
+            .onChange(of: authViewModel.isSignedIn) { _, isSignedIn in
+                if isSignedIn { authMode = nil }
             }
-        }
-        .animation(.easeInOut, value: authViewModel.isSignedIn)
-        .onChange(of: scenePhase) { _, phase in
-            // A subscription can lapse while the app is in the background
-            if phase == .active {
-                Task { await SubscriptionService.shared.refreshStatus() }
+            .onOpenURL { url in
+                if url.scheme == "yogageek-spotify" {
+                    MusicManager.shared.handleSpotifyURL(url)
+                } else if url.scheme?.hasPrefix("fb") == true {
+                    ApplicationDelegate.shared.application(UIApplication.shared, open: url, options: [:])
+                } else {
+                    GIDSignIn.sharedInstance.handle(url)
+                }
             }
-        }
+            .onChange(of: scenePhase) { _, phase in
+                // A subscription can lapse while the app is in the background
+                if phase == .active {
+                    Task { await SubscriptionService.shared.refreshStatus() }
+                }
+            }
     }
 }

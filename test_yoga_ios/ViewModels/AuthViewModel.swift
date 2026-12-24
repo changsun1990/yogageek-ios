@@ -21,6 +21,9 @@ class AuthViewModel {
     private var isCreatingAccount = false
 
     init() {
+        // Firebase has the saved sign-in already, so someone signed in doesn't see the guest screens first
+        currentUser = AuthService.shared.currentUser
+        isSignedIn = currentUser != nil
         setupAuthStateListener()
     }
 

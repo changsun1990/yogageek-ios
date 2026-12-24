@@ -8,7 +8,7 @@ import AVFoundation
 /// Audio session changes wait on the system's audio server, which can take long enough to
 /// freeze the screen, so they run here instead: off the main thread, one at a time, in order
 nonisolated enum AudioSessionQueue {
-    private static let queue = DispatchQueue(label: "changsun.test-yoga-ios.audio-session", qos: .userInitiated)
+    private static let queue = DispatchQueue(label: "com.yogatechie.yogageek.audio-session", qos: .userInitiated)
 
     /// Makes the change without waiting for it
     static func enqueue(_ change: @escaping @Sendable (AVAudioSession) throws -> Void) {

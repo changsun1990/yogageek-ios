@@ -7,10 +7,17 @@
 
 import SwiftUI
 
+/// Sign in or create an account, in a sheet over whatever the guest was looking at
 struct AuthContainerView: View {
-    @State private var showSignUp = false
-
     var authViewModel: AuthViewModel
+    let onClose: () -> Void
+    @State private var showSignUp: Bool
+
+    init(authViewModel: AuthViewModel, startWithSignUp: Bool = false, onClose: @escaping () -> Void) {
+        self.authViewModel = authViewModel
+        self.onClose = onClose
+        _showSignUp = State(initialValue: startWithSignUp)
+    }
 
     var body: some View {
         NavigationStack {
@@ -19,6 +26,17 @@ struct AuthContainerView: View {
             } else {
                 LoginView(authViewModel: authViewModel, showSignUp: $showSignUp)
             }
+        }
+        .overlay(alignment: .topTrailing) {
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 32, height: 32)
+                    .background(.black.opacity(0.25), in: Circle())
+            }
+            .padding(16)
+            .accessibilityLabel("Close")
         }
     }
 }
@@ -509,5 +527,5 @@ private struct AuthSwitchLink: View {
 }
 
 #Preview {
-    AuthContainerView(authViewModel: AuthViewModel())
+    AuthContainerView(authViewModel: AuthViewModel()) {}
 }

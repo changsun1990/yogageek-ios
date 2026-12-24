@@ -14,9 +14,10 @@ struct PaywallView: View {
     var body: some View {
         SubscriptionStoreView(productIDs: [SubscriptionService.premiumProductID]) {
             VStack(spacing: 20) {
-                Image(systemName: "figure.yoga")
-                    .font(.system(size: 56))
-                    .foregroundStyle(Color.yogaPrimary)
+                Image(.yogaGeekLogo)
+                    .resizable()
+                    .frame(width: 72, height: 72)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
 
                 VStack(spacing: 6) {
                     Text("YogaGeek Premium")

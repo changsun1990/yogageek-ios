@@ -13,6 +13,7 @@ struct PoseDetailView: View {
     let poses: [Pose]
     var sequenceViewModel: SequenceViewModel
 
+    @Environment(\.account) private var account
     @State private var showingAddToSequence = false
     @State private var premiumAction: PremiumAction?
     @State private var showingConfirmation = false
@@ -68,11 +69,14 @@ struct PoseDetailView: View {
 
                     // Add to Sequence Button
                     Button {
-                        // After subscribing, the add sheet opens right away
-                        if SubscriptionService.shared.isPremium {
-                            showingAddToSequence = true
-                        } else {
-                            premiumAction = PremiumAction { showingAddToSequence = true }
+                        // Sequences belong to an account, so a guest signs in first; after subscribing,
+                        // the add sheet opens right away
+                        account.require {
+                            if SubscriptionService.shared.isPremium {
+                                showingAddToSequence = true
+                            } else {
+                                premiumAction = PremiumAction { showingAddToSequence = true }
+                            }
                         }
                     } label: {
                         Label("Add to Sequence", systemImage: "plus.circle.fill")

@@ -10,13 +10,55 @@ import Foundation
 @Observable
 @MainActor
 class CommunityViewModel: @unchecked Sendable {
-    var sharedSequences: [SharedSequence] = []
-    var posts: [CommunityPost] = []
-    var commentsCache: [String: [SequenceComment]] = [:]
-    var repliesCache: [String: [SequenceComment]] = [:]
+    // Everything the listeners return; what's shown leaves out people this user blocked and what they reported
+    private var allSharedSequences: [SharedSequence] = []
+    private var allPosts: [CommunityPost] = []
+    private var commentsCache: [String: [SequenceComment]] = [:]
+    private var repliesCache: [String: [SequenceComment]] = [:]
+
+    /// People this user blocked, by id, with the name they had then
+    private(set) var blockedUsers: [String: String] = [:]
+    private(set) var reportedContentIds: Set<String> = []
+    /// Posting, commenting and sharing wait until the community guidelines are agreed to
+    private(set) var hasAcceptedGuidelines = false
 
     private var userId: String?
     private var userName: String?
+
+    var sharedSequences: [SharedSequence] {
+        allSharedSequences.filter { isShown(authorId: $0.authorId, contentId: $0.id) }
+    }
+
+    var posts: [CommunityPost] {
+        allPosts.filter { isShown(authorId: $0.authorId, contentId: $0.id) }
+    }
+
+    func comments(for sequenceId: String) -> [SequenceComment] {
+        visible(commentsCache[sequenceId] ?? [])
+    }
+
+    func replies(for postId: String) -> [SequenceComment] {
+        visible(repliesCache[postId] ?? [])
+    }
+
+    private func visible(_ comments: [SequenceComment]) -> [SequenceComment] {
+        comments
+            .filter { isShown(authorId: $0.authorId, contentId: $0.id) }
+            .map { comment in
+                var comment = comment
+                comment.replies = visible(comment.replies)
+                return comment
+            }
+    }
+
+    private func isShown(authorId: String, contentId: String) -> Bool {
+        blockedUsers[authorId] == nil && !reportedContentIds.contains(contentId)
+    }
+
+    /// Whether this user wrote it: theirs can be deleted, anyone else's reported or blocked
+    func isMine(_ authorId: String) -> Bool {
+        authorId == userId
+    }
 
     // MARK: - Listening
 
@@ -26,13 +68,13 @@ class CommunityViewModel: @unchecked Sendable {
 
         SequenceService.shared.startListeningToSharedSequences { [weak self] sequences in
             Task { @MainActor in
-                self?.sharedSequences = sequences
+                self?.allSharedSequences = sequences
             }
         }
 
         CommunityService.shared.startListeningToPosts { [weak self] posts in
             Task { @MainActor in
-                self?.posts = posts
+                self?.allPosts = posts
             }
         }
     }
@@ -42,8 +84,8 @@ class CommunityViewModel: @unchecked Sendable {
         CommunityService.shared.stopListeningToPosts()
         SequenceService.shared.stopAllCommentListeners()
         CommunityService.shared.stopAllReplyListeners()
-        sharedSequences = []
-        posts = []
+        allSharedSequences = []
+        allPosts = []
         commentsCache = [:]
         repliesCache = [:]
         userId = nil
@@ -187,6 +229,62 @@ class CommunityViewModel: @unchecked Sendable {
                 authorName: userName,
                 content: content
             )
+        }
+    }
+
+    // MARK: - Safety
+
+    func updateSafety(from profile: UserProfile) {
+        blockedUsers = profile.blockedUsers
+        reportedContentIds = profile.reportedContentIds
+        hasAcceptedGuidelines = profile.hasAcceptedCommunityGuidelines
+    }
+
+    func acceptGuidelines() {
+        guard let userId else { return }
+        hasAcceptedGuidelines = true
+        Task {
+            try? await UserService.shared.acceptCommunityGuidelines(userId: userId)
+        }
+    }
+
+    /// The report goes to YogaGeek, and the reporter doesn't see the content again
+    func report(_ content: CommunityContent, reason: ReportReason, details: String) async throws {
+        guard let userId else { return }
+        try await CommunityService.shared.report(content, reason: reason, details: details, reporterId: userId)
+        reportedContentIds.insert(content.id)
+        try? await UserService.shared.addReportedContent(content.id, userId: userId)
+    }
+
+    func block(authorId: String, authorName: String) {
+        guard let userId, authorId != userId else { return }
+        blockedUsers[authorId] = authorName
+        Task {
+            try? await UserService.shared.blockUser(authorId, name: authorName, userId: userId)
+        }
+    }
+
+    func unblock(authorId: String) {
+        guard let userId else { return }
+        blockedUsers.removeValue(forKey: authorId)
+        Task {
+            try? await UserService.shared.unblockUser(authorId, userId: userId)
+        }
+    }
+
+    /// Deletes something this user posted; the listeners take it off the screen
+    func delete(_ content: CommunityContent) async throws {
+        guard isMine(content.authorId) else { return }
+        let parts = content.path.split(separator: "/").map(String.init)
+        switch content.kind {
+        case .sharedSequence:
+            try await SequenceService.shared.deleteSharedSequence(content.id)
+        case .post:
+            try await CommunityService.shared.deletePost(postId: content.id)
+        case .comment:
+            try await SequenceService.shared.deleteComment(sequenceId: parts[1], commentId: content.id)
+        case .reply:
+            try await CommunityService.shared.deleteReply(postId: parts[1], replyId: content.id)
         }
     }
 }

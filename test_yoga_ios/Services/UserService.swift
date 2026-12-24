@@ -95,6 +95,33 @@ class UserService {
         ])
     }
 
+    // MARK: - Community Safety
+
+    /// Kept with the name they had, so Profile can list who's blocked
+    func blockUser(_ blockedId: String, name: String, userId: String) async throws {
+        try await db.collection(collectionName).document(userId).updateData([
+            FieldPath(["blockedUsers", blockedId]): name
+        ])
+    }
+
+    func unblockUser(_ blockedId: String, userId: String) async throws {
+        try await db.collection(collectionName).document(userId).updateData([
+            FieldPath(["blockedUsers", blockedId]): FieldValue.delete()
+        ])
+    }
+
+    func addReportedContent(_ contentId: String, userId: String) async throws {
+        try await db.collection(collectionName).document(userId).updateData([
+            "reportedContentIds": FieldValue.arrayUnion([contentId])
+        ])
+    }
+
+    func acceptCommunityGuidelines(userId: String) async throws {
+        try await db.collection(collectionName).document(userId).updateData([
+            "communityGuidelinesAcceptedAt": FieldValue.serverTimestamp()
+        ])
+    }
+
     // MARK: - Parsing
 
     static func parseProfile(from data: [String: Any], id: String) -> UserProfile {
@@ -116,6 +143,9 @@ class UserService {
         profile.commentedSequenceIds = Set(data["commentedSequenceIds"] as? [String] ?? [])
         profile.likedPostIds = Set(data["likedPostIds"] as? [String] ?? [])
         profile.commentedPostIds = Set(data["commentedPostIds"] as? [String] ?? [])
+        profile.blockedUsers = data["blockedUsers"] as? [String: String] ?? [:]
+        profile.reportedContentIds = Set(data["reportedContentIds"] as? [String] ?? [])
+        profile.hasAcceptedCommunityGuidelines = data["communityGuidelinesAcceptedAt"] != nil
 
         if let timestamp = data["joinedDate"] as? Timestamp {
             profile.joinedDate = timestamp.dateValue()
