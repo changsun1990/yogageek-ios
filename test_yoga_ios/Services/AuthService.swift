@@ -19,6 +19,7 @@ enum AuthError: LocalizedError {
     case wrongPassword
     case userNotFound
     case networkError
+    case accountExistsWithDifferentSignIn
     case cancelled
     case unknown(String)
 
@@ -36,6 +37,9 @@ enum AuthError: LocalizedError {
             return "No account found with this email. Please sign up."
         case .networkError:
             return "Network error. Please check your connection."
+        case .accountExistsWithDifferentSignIn:
+            // Each email has one YogaGeek account, whichever way it was created
+            return "There's already a YogaGeek account with this email. Please sign in the way you did before."
         case .cancelled:
             return "Sign in was cancelled"
         case .unknown(let message):
@@ -111,7 +115,7 @@ class AuthService {
             accessToken: result.user.accessToken.tokenString
         )
 
-        let authResult = try await Auth.auth().signIn(with: credential)
+        let authResult = try await signIn(with: credential)
         return authResult.user
     }
 
@@ -128,7 +132,7 @@ class AuthService {
             fullName: appleResult.fullName
         )
 
-        let authResult = try await Auth.auth().signIn(with: credential)
+        let authResult = try await signIn(with: credential)
 
         // Apple only provides the name on first sign-in, so set it now if available
         if authResult.user.displayName == nil || authResult.user.displayName?.isEmpty == true,
@@ -144,11 +148,39 @@ class AuthService {
         return authResult.user
     }
 
+    // MARK: - Facebook Sign In
+
+    @MainActor
+    func signInWithFacebook() async throws -> User {
+        let facebookResult = try await FacebookSignInHelper().signIn()
+
+        let credential = OAuthProvider.credential(
+            providerID: .facebook,
+            idToken: facebookResult.idToken,
+            rawNonce: facebookResult.rawNonce
+        )
+
+        let authResult = try await signIn(with: credential)
+        return authResult.user
+    }
+
+    /// Google, Apple and Facebook all finish here, with the errors explained like email sign-in's
+    private func signIn(with credential: AuthCredential) async throws -> AuthDataResult {
+        do {
+            return try await Auth.auth().signIn(with: credential)
+        } catch let error as NSError {
+            throw mapFirebaseError(error)
+        }
+    }
+
     // MARK: - Sign Out
 
     @MainActor
     func signOut() throws {
         GIDSignIn.sharedInstance.signOut()
+        if currentUser?.providerData.contains(where: { $0.providerID == "facebook.com" }) == true {
+            FacebookSignInHelper.signOut()
+        }
         try Auth.auth().signOut()
     }
 
@@ -249,6 +281,8 @@ class AuthService {
             return .userNotFound
         case .networkError:
             return .networkError
+        case .accountExistsWithDifferentCredential:
+            return .accountExistsWithDifferentSignIn
         default:
             return .unknown(error.localizedDescription)
         }

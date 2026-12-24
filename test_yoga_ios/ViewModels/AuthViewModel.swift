@@ -122,6 +122,29 @@ class AuthViewModel {
         }
     }
 
+    // MARK: - Facebook Sign In
+
+    func signInWithFacebook() async {
+        isLoading = true
+        errorMessage = nil
+
+        do {
+            let user = try await AuthService.shared.signInWithFacebook()
+            currentUser = user
+            isSignedIn = true
+            isLoading = false
+        } catch AuthError.cancelled {
+            // Closing Facebook's sheet isn't a mistake to explain
+            isLoading = false
+        } catch let error as AuthError {
+            errorMessage = error.errorDescription
+            isLoading = false
+        } catch {
+            errorMessage = error.localizedDescription
+            isLoading = false
+        }
+    }
+
     // MARK: - Sign Out
 
     func signOut() {

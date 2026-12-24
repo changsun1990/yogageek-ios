@@ -5,6 +5,7 @@
 //  Created by Chang Liu on 1/12/26.
 //
 
+import FacebookLogin
 import FirebaseAppCheck
 import FirebaseCore
 import FirebaseCrashlytics
@@ -49,6 +50,8 @@ struct RootView: View {
         .onOpenURL { url in
             if url.scheme == "yogageek-spotify" {
                 MusicManager.shared.handleSpotifyURL(url)
+            } else if url.scheme?.hasPrefix("fb") == true {
+                ApplicationDelegate.shared.application(UIApplication.shared, open: url, options: [:])
             } else {
                 GIDSignIn.sharedInstance.handle(url)
             }

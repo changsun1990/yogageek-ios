@@ -15,6 +15,7 @@
 		5B88F1DF2F391724001287DE /* GoogleSignInSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 5B88F1DE2F391724001287DE /* GoogleSignInSwift */; };
 		5B88F2D72F3BB1C0001287DE /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 5B88F2D62F3BB1C0001287DE /* FirebaseAppCheck */; };
 		5BC7D8D92F60BC47003C5D35 /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = 5BC7D8D82F60BC47003C5D35 /* FirebaseCrashlytics */; };
+		5BFACE032F80000100000001 /* FacebookLogin in Frameworks */ = {isa = PBXBuildFile; productRef = 5BFACE022F80000100000001 /* FacebookLogin */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -42,6 +43,7 @@
 				5BC7D8D92F60BC47003C5D35 /* FirebaseCrashlytics in Frameworks */,
 				5B88F1BD2F16C4F5001287DE /* FirebaseAuth in Frameworks */,
 				5B88F1B92F16C4F5001287DE /* FirebaseAI in Frameworks */,
+				5BFACE032F80000100000001 /* FacebookLogin in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -101,6 +103,7 @@
 				5B88F1DE2F391724001287DE /* GoogleSignInSwift */,
 				5B88F2D62F3BB1C0001287DE /* FirebaseAppCheck */,
 				5BC7D8D82F60BC47003C5D35 /* FirebaseCrashlytics */,
+				5BFACE022F80000100000001 /* FacebookLogin */,
 			);
 			productName = test_yoga_ios;
 			productReference = 5B88F17A2F15AA19001287DE /* test_yoga_ios.app */;
@@ -133,6 +136,7 @@
 			packageReferences = (
 				5B88F1B72F16C4F5001287DE /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 				5B88F1DB2F391724001287DE /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+				5BFACE012F80000100000001 /* XCRemoteSwiftPackageReference "facebook-ios-sdk" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 5B88F17B2F15AA19001287DE /* Products */;
@@ -321,6 +325,10 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "test-yoga-ios-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = YogaGeek;
+				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Play your music playlists during yoga practice sessions.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "YogaGeek listens for voice commands like \"next\" during practice, so you can move between poses hands-free. Your voice is understood on your iPhone and is never recorded or saved.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "YogaGeek understands voice commands like \"next\" and \"pause\" on your iPhone. Nothing you say is recorded, saved, or sent anywhere.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -359,6 +367,10 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "test-yoga-ios-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = YogaGeek;
+				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Play your music playlists during yoga practice sessions.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "YogaGeek listens for voice commands like \"next\" during practice, so you can move between poses hands-free. Your voice is understood on your iPhone and is never recorded or saved.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "YogaGeek understands voice commands like \"next\" and \"pause\" on your iPhone. Nothing you say is recorded, saved, or sent anywhere.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -424,6 +436,14 @@
 				minimumVersion = 9.1.0;
 			};
 		};
+		5BFACE012F80000100000001 /* XCRemoteSwiftPackageReference "facebook-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/meta/facebook-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 19.1.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -466,6 +486,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 5B88F1B72F16C4F5001287DE /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseCrashlytics;
+		};
+		5BFACE022F80000100000001 /* FacebookLogin */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5BFACE012F80000100000001 /* XCRemoteSwiftPackageReference "facebook-ios-sdk" */;
+			productName = FacebookLogin;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

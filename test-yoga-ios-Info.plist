@@ -2,8 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleDisplayName</key>
-	<string>YogaGeek</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -22,16 +20,41 @@
 				<string>yogageek-spotify</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>fb1481050360782245</string>
+			</array>
+		</dict>
 	</array>
-	<key>NSAppleMusicUsageDescription</key>
-	<string>Play your music playlists during yoga practice sessions.</string>
+	<key>FacebookAppID</key>
+	<string>1481050360782245</string>
+	<key>FacebookClientToken</key>
+	<string>e5638bf4fe0576a8d18935844224f5c5</string>
+	<key>FacebookDisplayName</key>
+	<string>YogaGeek</string>
+	<key>FacebookAutoLogAppEventsEnabled</key>
+	<false/>
+	<key>FacebookAdvertiserIDCollectionEnabled</key>
+	<false/>
+	<key>FacebookSKAdNetworkReportEnabled</key>
+	<false/>
+	<key>FBSDKAutoLogMetaDataEnabled</key>
+	<false/>
+	<key>FBSDKAutoLogProductImprovementEnabled</key>
+	<false/>
+	<key>FBSDKAemAutoSetupEnabled</key>
+	<false/>
+	<key>FBSDKAutoAppLinkEnabled</key>
+	<false/>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>spotify</string>
+		<string>fbapi</string>
+		<string>fbauth2</string>
+		<string>fb-messenger-share-api</string>
 	</array>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>YogaGeek listens for voice commands like "next" during practice, so you can move between poses hands-free. Your voice is understood on your iPhone and is never recorded or saved.</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>YogaGeek understands voice commands like "next" and "pause" on your iPhone. Nothing you say is recorded, saved, or sent anywhere.</string>
 </dict>
 </plist>
