@@ -29,6 +29,16 @@ enum ClassDuration: Int, CaseIterable {
     var displayName: String {
         "\(rawValue) min"
     }
+
+    var feel: String {
+        switch self {
+        case .fifteen: "A quick reset"
+        case .thirty: "A short practice"
+        case .fortyFive: "An express class"
+        case .sixty: "A full class"
+        case .seventyFive: "A long, unhurried class"
+        }
+    }
 }
 
 struct GuidedSequenceBuilderView: View {
@@ -52,6 +62,8 @@ struct GuidedSequenceBuilderView: View {
     @State private var peakPoseTargetSectionIndex: Int?
     @State private var showingPeakSectionPicker = false
     @State private var autoPlacementMessage: String?
+    /// The name filled in for them, replaced if they change their choices before naming it themselves
+    @State private var lastSuggestedName: String?
 
     private let sectionNames = ["Integration", "Sun A", "Sun B", "Core", "Standing and Balance", "Hip and Spine", "Surrender"]
 
@@ -100,7 +112,6 @@ struct GuidedSequenceBuilderView: View {
                             saveSequence()
                         }
                         .fontWeight(.semibold)
-                        .disabled(sequenceName.isEmpty)
                     }
                 }
             }
@@ -169,21 +180,21 @@ struct GuidedSequenceBuilderView: View {
 
             VStack(spacing: 16) {
                 StartingPointButton(
-                    icon: "figure.yoga",
                     title: "By Category",
-                    description: "Choose poses from a specific category like Standing, Seated, or Balance",
-                    isSelected: startingPointChoice == .category
+                    description: "Pick a focus like hips, balance or backbends, and get suggestions for every section",
+                    isSelected: startingPointChoice == .category,
+                    action: { startingPointChoice = .category }
                 ) {
-                    startingPointChoice = .category
+                    PoseFan(poses: categoryFanPoses)
                 }
 
                 StartingPointButton(
-                    icon: "star.fill",
-                    title: "By Peak Poses",
-                    description: "Start with advanced poses and build your sequence around them",
-                    isSelected: startingPointChoice == .peakPoses
+                    title: "By Peak Pose",
+                    description: "Choose the pose you're building toward, and work up to it section by section",
+                    isSelected: startingPointChoice == .peakPoses,
+                    action: { startingPointChoice = .peakPoses }
                 ) {
-                    startingPointChoice = .peakPoses
+                    PeakPoseArt(pose: peakCoverPose)
                 }
             }
             .padding(.horizontal)
@@ -222,7 +233,8 @@ struct GuidedSequenceBuilderView: View {
     }
 
     private var categorySelectionView: some View {
-        VStack(spacing: 16) {
+        let covers = categoryCovers
+        return VStack(spacing: 16) {
             Text("Select a category to focus on")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -233,6 +245,7 @@ struct GuidedSequenceBuilderView: View {
                     ForEach(PoseCategory.allCases, id: \.self) { category in
                         CategoryButton(
                             category: category,
+                            coverPose: covers[category],
                             isSelected: selectedCategory == category,
                             poseCount: poses.filter { $0.categories.contains(category.rawValue) }.count
                         ) {
@@ -282,6 +295,39 @@ struct GuidedSequenceBuilderView: View {
         poses.filter { $0.difficulty == .advanced }
     }
 
+    /// A photo for each category's card: a beginner pose from it if one has a photo, and one no other category shows
+    private var categoryCovers: [PoseCategory: Pose] {
+        let withPhotos = poses.filter { $0.imageURL.hasPrefix("http") }
+        var covers: [PoseCategory: Pose] = [:]
+        var used: Set<String> = []
+        for category in PoseCategory.allCases {
+            let inCategory = withPhotos.filter { $0.categories.contains(category.rawValue) }
+            let unused = inCategory.filter { !used.contains($0.id) }
+            if let cover = unused.first(where: { $0.difficulty == .beginner }) ?? unused.first ?? inCategory.first {
+                covers[category] = cover
+                used.insert(cover.id)
+            }
+        }
+        return covers
+    }
+
+    /// Poses from three families, fanned on the "By Category" card
+    private var categoryFanPoses: [Pose] {
+        let covers = categoryCovers
+        return [PoseCategory.standing, .hipOpener, .backbend].compactMap { covers[$0] }
+    }
+
+    /// A pose people build up to, on the "By Peak Pose" card
+    private var peakCoverPose: Pose? {
+        let withPhotos = advancedPoses.filter { $0.imageURL.hasPrefix("http") }
+        for term in ["crow", "wheel", "headstand", "dancer"] {
+            if let pose = PoseSearch.results(for: term, in: withPhotos).first {
+                return pose
+            }
+        }
+        return withPhotos.first
+    }
+
     private func togglePoseSelection(_ poseId: String) {
         if selectedPoses.contains(poseId) {
             selectedPoses.remove(poseId)
@@ -320,12 +366,17 @@ struct GuidedSequenceBuilderView: View {
 
     private var buildSectionsView: some View {
         VStack(spacing: 0) {
-            // Sequence name input
-            TextField("Sequence Name", text: $sequenceName)
-                .font(.title3)
-                .fontWeight(.semibold)
-                .padding()
-                .background(Color.yogaCardBackground)
+            // Sequence name, filled in for them so they can save anytime
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Sequence name")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                TextField("Name your sequence", text: $sequenceName)
+                    .font(.title3)
+                    .fontWeight(.semibold)
+            }
+            .padding()
+            .background(Color.yogaCardBackground)
 
             Divider()
 
@@ -372,32 +423,40 @@ struct GuidedSequenceBuilderView: View {
     }
 
     private var sectionTabs: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(0..<sectionNames.count, id: \.self) { index in
-                    Button {
-                        currentSectionIndex = index
-                    } label: {
-                        VStack(spacing: 4) {
-                            Text(sectionNames[index])
-                                .font(.subheadline)
-                                .fontWeight(currentSectionIndex == index ? .semibold : .regular)
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(0..<sectionNames.count, id: \.self) { index in
+                        Button {
+                            currentSectionIndex = index
+                        } label: {
+                            VStack(spacing: 4) {
+                                Text(sectionNames[index])
+                                    .font(.subheadline)
+                                    .fontWeight(currentSectionIndex == index ? .semibold : .regular)
 
-                            Text("\(sequence.sections[safe: index]?.poses.count ?? 0) poses")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
+                                Text("\(sequence.sections[safe: index]?.poses.count ?? 0) poses")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .background(currentSectionIndex == index ? Color.yogaPrimary.opacity(0.1) : Color.clear)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
-                        .background(currentSectionIndex == index ? Color.yogaPrimary.opacity(0.1) : Color.clear)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .buttonStyle(.plain)
+                        .foregroundStyle(currentSectionIndex == index ? Color.yogaPrimary : .primary)
+                        .id(index)
                     }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(currentSectionIndex == index ? Color.yogaPrimary : .primary)
                 }
+                .padding(.horizontal)
+                .padding(.vertical, 8)
             }
-            .padding(.horizontal)
-            .padding(.vertical, 8)
+            // The section being built stays in view, as when Next Section moves past the edge
+            .onChange(of: currentSectionIndex) { _, index in
+                withAnimation { proxy.scrollTo(index, anchor: .center) }
+            }
+            .onAppear { proxy.scrollTo(currentSectionIndex, anchor: .center) }
         }
         .background(Color.yogaCardBackground)
     }
@@ -406,11 +465,7 @@ struct GuidedSequenceBuilderView: View {
         VStack(spacing: 16) {
             if let section = sequence.sections[safe: currentSectionIndex] {
                 if section.poses.isEmpty {
-                    ContentUnavailableView(
-                        "No Poses Yet",
-                        systemImage: "figure.yoga",
-                        description: Text("Add poses to \(sectionNames[currentSectionIndex])")
-                    )
+                    emptySectionView
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 8) {
@@ -447,6 +502,35 @@ struct GuidedSequenceBuilderView: View {
             recommendedPosesSection
         }
         .padding(.top)
+    }
+
+    /// Suggestions for the section peek out of a dashed outline, waiting to be added
+    private var emptySectionView: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: -14) {
+                ForEach(cachedRecommendedPoses.prefix(3)) { pose in
+                    PosePhoto(imageURL: pose.imageURL)
+                        .frame(width: 58, height: 58)
+                        .clipShape(Circle())
+                        .overlay(Circle().strokeBorder(Color.yogaSurface, lineWidth: 3))
+                }
+            }
+
+            Text("\(sectionNames[currentSectionIndex]) is empty")
+                .font(.yogaHeadline())
+
+            Text("Add a suggestion below or browse every pose. You can save anytime and finish it later.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity)
+        .background {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.yogaPrimary.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+        }
+        .padding(.horizontal)
     }
 
     private var recommendedPosesSection: some View {
@@ -504,7 +588,8 @@ struct GuidedSequenceBuilderView: View {
         let categoryStrings = sectionCategories.map { $0.rawValue }
 
         var sectionPoses: [Pose]
-        if let category = selectedCategory {
+        // A category picked before switching to peak poses doesn't count
+        if startingPointChoice == .category, let category = selectedCategory {
             sectionPoses = poses.filter { pose in
                 pose.categories.contains(category.rawValue) ||
                 pose.categories.contains(where: { categoryStrings.contains($0) })
@@ -562,6 +647,16 @@ struct GuidedSequenceBuilderView: View {
                     .background(Color.yogaPrimary)
                     .foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
+            } else {
+                Button(action: saveSequence) {
+                    Text("Save Sequence")
+                        .font(.yogaHeadline())
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(Color.yogaPrimary)
+                        .foregroundStyle(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
             }
         }
@@ -652,6 +747,23 @@ struct GuidedSequenceBuilderView: View {
 
         sequence = YogaSequence(sections: sections, group: groupName)
         updateRecommendedPoses()
+
+        if sequenceName.isEmpty || sequenceName == lastSuggestedName {
+            sequenceName = suggestedName
+            lastSuggestedName = suggestedName
+        }
+    }
+
+    /// A name to start from, as in "45-Minute Hip Opener Flow"
+    private var suggestedName: String {
+        let length = selectedDuration.map { "\($0.rawValue)-Minute " } ?? ""
+        if startingPointChoice == .peakPoses, let peak = poses.first(where: { selectedPoses.contains($0.id) }) {
+            return "\(length)Flow to \(peak.nameEnglish)"
+        }
+        if let category = selectedCategory {
+            return "\(length)\(category.displayName) Flow"
+        }
+        return "\(length)Yoga Flow"
     }
 
     private func addPoseToCurrentSection(_ pose: Pose) {
@@ -750,8 +862,10 @@ struct GuidedSequenceBuilderView: View {
         }
     }
 
+    /// Saves whatever is there so far; empty sections stay, to fill in later
     private func saveSequence() {
-        sequence.name = sequenceName
+        let name = sequenceName.trimmingCharacters(in: .whitespacesAndNewlines)
+        sequence.name = name.isEmpty ? suggestedName : name
         if let duration = selectedDuration {
             sequence.targetDuration = duration.rawValue * 60
         }
@@ -763,77 +877,178 @@ struct GuidedSequenceBuilderView: View {
 
 // MARK: - Helper Views
 
-struct StartingPointButton: View {
-    let icon: String
+struct StartingPointButton<Artwork: View>: View {
     let title: String
     let description: String
     let isSelected: Bool
     let action: () -> Void
+    @ViewBuilder let artwork: () -> Artwork
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 16) {
-                Image(systemName: icon)
-                    .font(.title)
-                    .foregroundStyle(isSelected ? Color.yogaPrimary : .secondary)
-                    .frame(width: 50, height: 50)
-                    .background(isSelected ? Color.yogaPrimary.opacity(0.1) : Color(.systemGray6))
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
-                        .font(.yogaHeadline())
-                        .foregroundStyle(.primary)
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) {
+                        Text(title)
+                            .font(.yogaTitle(20))
+                            .foregroundStyle(.primary)
+                        if isSelected {
+                            SelectedBadge()
+                        }
+                    }
 
                     Text(description)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Spacer()
+                Spacer(minLength: 0)
 
-                if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(Color.yogaPrimary)
-                }
+                artwork()
+                    .frame(width: 124, height: 124)
             }
-            .padding()
+            .padding(16)
             .background(Color.yogaCardBackground)
-            .clipShape(RoundedRectangle(cornerRadius: 16))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16)
-                    .stroke(isSelected ? Color.yogaPrimary : Color(.systemGray4), lineWidth: isSelected ? 2 : 1)
-            )
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(isSelected ? Color.yogaPrimary : Color.primary.opacity(0.08), lineWidth: isSelected ? 2.5 : 1)
+            }
+            .yogaCardShadow()
         }
         .buttonStyle(.plain)
     }
 }
 
+/// Three pose photos fanned like a hand of cards, for choosing by category
+struct PoseFan: View {
+    let poses: [Pose]
+
+    private let angles: [Double] = [-15, 13, 0]
+    private let offsets: [CGSize] = [CGSize(width: -34, height: 10), CGSize(width: 34, height: 10), CGSize(width: 0, height: -6)]
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<3, id: \.self) { index in
+                Group {
+                    if let pose = poses[safe: index] {
+                        PosePhoto(imageURL: pose.imageURL)
+                    } else {
+                        Color.yogaPrimary.opacity(0.12 + Double(index) * 0.06)
+                    }
+                }
+                .frame(width: 66, height: 86)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Color.yogaCardBackground, lineWidth: 3)
+                }
+                .shadow(color: .black.opacity(0.16), radius: 6, y: 3)
+                .rotationEffect(.degrees(angles[index]))
+                .offset(offsets[index])
+            }
+        }
+    }
+}
+
+/// A peak pose inside rings, like a summit to work toward
+struct PeakPoseArt: View {
+    let pose: Pose?
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<3, id: \.self) { ring in
+                Circle()
+                    .strokeBorder(
+                        (ring == 1 ? Color.yogaSecondary : Color.yogaPrimary).opacity(0.45 - Double(ring) * 0.12),
+                        lineWidth: 1.5
+                    )
+                    .frame(width: 84 + CGFloat(ring) * 20, height: 84 + CGFloat(ring) * 20)
+            }
+
+            Group {
+                if let pose {
+                    PosePhoto(imageURL: pose.imageURL)
+                } else {
+                    Color.yogaPrimary.opacity(0.15)
+                }
+            }
+            .frame(width: 78, height: 78)
+            .clipShape(Circle())
+            .overlay(Circle().strokeBorder(Color.yogaCardBackground, lineWidth: 3))
+            .shadow(color: .black.opacity(0.16), radius: 6, y: 3)
+
+            Text("PEAK")
+                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                .tracking(1.2)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Color.yogaPrimary, in: Capsule())
+                .offset(y: 42)
+        }
+    }
+}
+
+/// The check on a chosen card
+private struct SelectedBadge: View {
+    var body: some View {
+        Image(systemName: "checkmark")
+            .font(.caption.weight(.heavy))
+            .foregroundStyle(.white)
+            .frame(width: 24, height: 24)
+            .background(Color.yogaPrimary, in: Circle())
+            .overlay(Circle().strokeBorder(Color.yogaCardBackground, lineWidth: 2))
+    }
+}
+
 struct CategoryButton: View {
     let category: PoseCategory
+    let coverPose: Pose?
     let isSelected: Bool
     let poseCount: Int
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 8) {
-                Text(category.displayName)
-                    .font(.yogaHeadline())
+            VStack(alignment: .leading, spacing: 0) {
+                Group {
+                    if let coverPose {
+                        PosePhoto(imageURL: coverPose.imageURL)
+                    } else {
+                        Color.yogaPrimary.opacity(0.12)
+                    }
+                }
+                .frame(height: 96)
+                .frame(maxWidth: .infinity)
 
-                Text("\(poseCount) poses")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(category.displayName)
+                        .font(.yogaHeadline(15))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+
+                    Text("\(poseCount) poses")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
             }
-            .frame(maxWidth: .infinity)
-            .padding()
-            .background(isSelected ? Color.yogaPrimary.opacity(0.1) : Color.yogaCardBackground)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(isSelected ? Color.yogaPrimary : Color(.systemGray4), lineWidth: isSelected ? 2 : 1)
-            )
+            .background(Color.yogaCardBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(isSelected ? Color.yogaPrimary : Color.primary.opacity(0.08), lineWidth: isSelected ? 2.5 : 1)
+            }
+            .overlay(alignment: .topTrailing) {
+                if isSelected {
+                    SelectedBadge()
+                        .padding(8)
+                }
+            }
         }
         .buttonStyle(.plain)
     }
@@ -879,26 +1094,60 @@ struct DurationButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack {
-                Text(duration.displayName)
-                    .font(.yogaHeadline())
+            HStack(spacing: 16) {
+                ClockRing(minutes: duration.rawValue, isSelected: isSelected)
+                    .frame(width: 42, height: 42)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(duration.displayName)
+                        .font(.yogaHeadline())
+                    Text(duration.feel)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
 
                 Spacer()
 
                 if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(Color.yogaPrimary)
+                    SelectedBadge()
                 }
             }
-            .padding()
-            .background(isSelected ? Color.yogaPrimary.opacity(0.1) : Color.yogaCardBackground)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(isSelected ? Color.yogaPrimary : Color(.systemGray4), lineWidth: isSelected ? 2 : 1)
-            )
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(isSelected ? Color.yogaPrimary.opacity(0.08) : Color.yogaCardBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(isSelected ? Color.yogaPrimary : Color.primary.opacity(0.08), lineWidth: isSelected ? 2.5 : 1)
+            }
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// The class length on a clock face: a quarter of the ring for 15 minutes, all of it for an hour, and a second
+/// lap beyond that
+private struct ClockRing: View {
+    let minutes: Int
+    let isSelected: Bool
+
+    var body: some View {
+        let hours = Double(minutes) / 60
+        ZStack {
+            Circle()
+                .stroke(Color.yogaPrimary.opacity(0.14), lineWidth: 6)
+            Circle()
+                .trim(from: 0, to: min(hours, 1))
+                .stroke(Color.yogaPrimary.opacity(isSelected ? 1 : 0.7), style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            if hours > 1 {
+                Circle()
+                    .trim(from: 0, to: hours - 1)
+                    .stroke(Color.yogaSecondary, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+        }
+        .padding(3)
     }
 }
 

@@ -45,40 +45,16 @@ struct PoseImageView: View {
         }
     }
 
-    // Grid views mount many of these at once; the default AsyncImage has no
-    // cache and never retries, so a transient failure under that concurrent
-    // load gets stuck on the fallback icon forever. This loads from a shared
-    // cache and retries transient failures a couple of times before giving up.
     private func loadImageIfNeeded() async {
         guard isWebURL, let url = URL(string: imageURL) else { return }
         uiImage = nil
         didFail = false
 
-        if let cached = await ImageCache.shared.image(for: url) {
-            uiImage = cached
-            return
-        }
-
-        let maxAttempts = 3
-        for attempt in 0..<maxAttempts {
-            if Task.isCancelled { return }
-            do {
-                let (data, _) = try await URLSession.shared.data(from: url)
-                if let image = UIImage(data: data) {
-                    await ImageCache.shared.insert(image, for: url)
-                    if !Task.isCancelled {
-                        uiImage = image
-                    }
-                    return
-                }
-            } catch {
-                if Task.isCancelled { return }
-            }
-            if attempt < maxAttempts - 1 {
-                try? await Task.sleep(for: .milliseconds(400 * (attempt + 1)))
-            }
-        }
-        if !Task.isCancelled {
+        let image = await ImageCache.shared.load(url)
+        guard !Task.isCancelled else { return }
+        if let image {
+            uiImage = image
+        } else {
             didFail = true
         }
     }
@@ -100,6 +76,33 @@ struct PoseImageView: View {
             .font(.system(size: effectiveSize * 0.5))
             .foregroundStyle(color)
             .frame(width: effectiveSize, height: effectiveSize)
+    }
+}
+
+/// A pose photo filling whatever frame it's given, cropped to fit, for cards where the photo leads
+struct PosePhoto: View {
+    let imageURL: String
+    @State private var uiImage: UIImage?
+
+    var body: some View {
+        Rectangle()
+            .fill(Color(uiColor: .systemGray6))
+            .overlay {
+                if let uiImage {
+                    Image(uiImage: uiImage)
+                        .resizable()
+                        .scaledToFill()
+                        .transition(.opacity)
+                }
+            }
+            .clipped()
+            .task(id: imageURL) {
+                guard imageURL.hasPrefix("http"), let url = URL(string: imageURL) else { return }
+                let image = await ImageCache.shared.load(url)
+                withAnimation(.easeOut(duration: 0.25)) {
+                    uiImage = image
+                }
+            }
     }
 }
 

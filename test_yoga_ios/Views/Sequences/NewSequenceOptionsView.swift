@@ -40,8 +40,8 @@ struct NewSequenceOptionsView: View {
                     OptionCard(
                         icon: "wand.and.stars",
                         title: "Guided Creation",
-                        description: "Let the app guide you step by step based on category or peak poses",
-                        isComingSoon: false
+                        description: "Let YogaGeek guide you step by step, by category or peak pose",
+                        isUnavailable: false
                     ) {
                         selectedOption = .guided
                     }
@@ -51,7 +51,7 @@ struct NewSequenceOptionsView: View {
                         icon: "square.and.pencil",
                         title: "Build From Scratch",
                         description: "Create your own sections and add poses manually",
-                        isComingSoon: false
+                        isUnavailable: false
                     ) {
                         selectedOption = .selfCreate
                     }
@@ -61,7 +61,7 @@ struct NewSequenceOptionsView: View {
                         icon: "doc.on.doc",
                         title: "Copy From Existing",
                         description: "Start with sections from your existing sequences",
-                        isComingSoon: false
+                        isUnavailable: false
                     ) {
                         selectedOption = .copyExisting
                     }
@@ -70,8 +70,10 @@ struct NewSequenceOptionsView: View {
                     OptionCard(
                         icon: "bookmark.fill",
                         title: "From Template",
-                        description: "Start from one of your saved templates",
-                        isComingSoon: viewModel.templates.isEmpty
+                        description: viewModel.templates.isEmpty
+                            ? "Save a sequence as a template in My Sequences to start new ones from it"
+                            : "Start from one of your saved templates",
+                        isUnavailable: viewModel.templates.isEmpty
                     ) {
                         selectedOption = .fromTemplate
                     }
@@ -145,7 +147,8 @@ struct OptionCard: View {
     let icon: String
     let title: String
     let description: String
-    let isComingSoon: Bool
+    /// Nothing to start from yet, as with no saved templates
+    let isUnavailable: Bool
     let action: () -> Void
 
     var body: some View {
@@ -153,19 +156,19 @@ struct OptionCard: View {
             HStack(spacing: 16) {
                 Image(systemName: icon)
                     .font(.title)
-                    .foregroundStyle(isComingSoon ? Color.secondary : Color.yogaPrimary)
+                    .foregroundStyle(isUnavailable ? Color.secondary : Color.yogaPrimary)
                     .frame(width: 50, height: 50)
-                    .background(isComingSoon ? Color(.systemGray5) : Color.yogaPrimary.opacity(0.1))
+                    .background(isUnavailable ? Color(.systemGray5) : Color.yogaPrimary.opacity(0.1))
                     .clipShape(RoundedRectangle(cornerRadius: 12))
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text(title)
                             .font(.headline)
-                            .foregroundStyle(isComingSoon ? .secondary : .primary)
+                            .foregroundStyle(isUnavailable ? .secondary : .primary)
 
-                        if isComingSoon {
-                            Text("Coming Soon")
+                        if isUnavailable {
+                            Text("None yet")
                                 .font(.caption2)
                                 .fontWeight(.medium)
                                 .padding(.horizontal, 6)
@@ -184,7 +187,7 @@ struct OptionCard: View {
 
                 Spacer()
 
-                if !isComingSoon {
+                if !isUnavailable {
                     Image(systemName: "chevron.right")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -199,7 +202,7 @@ struct OptionCard: View {
             )
         }
         .buttonStyle(.plain)
-        .disabled(isComingSoon)
+        .disabled(isUnavailable)
     }
 }
 
