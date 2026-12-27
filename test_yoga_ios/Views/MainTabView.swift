@@ -24,70 +24,125 @@ struct MainTabView: View {
     @State private var communityViewModel = CommunityViewModel()
     @State private var userProfile = UserProfile()
     @State private var hasStartedListeners = false
+    /// Tabs opened so far, which stay as they were left
+    @State private var openedTabs: Set<AppTab> = []
+    @State private var keyboardShown = false
+    /// The home indicator's margin
+    @State private var bottomInset: CGFloat = 0
 
     /// Guests get the pose library; the tabs that need an account say what they're for, as on the website
     private var isGuest: Bool { authViewModel?.currentUser == nil }
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            Tab("Home", systemImage: "house", value: .home) {
-                if isGuest {
-                    WelcomeView(poseViewModel: poseViewModel, sequenceViewModel: sequenceViewModel, selectedTab: $selectedTab)
-                } else {
-                    HomeView(
-                        authViewModel: authViewModel,
-                        sequenceViewModel: sequenceViewModel,
-                        poseViewModel: poseViewModel,
-                        communityViewModel: communityViewModel,
-                        userProfile: userProfile,
-                        selectedTab: $selectedTab
-                    )
-                }
-            }
-
-            Tab("Explore", systemImage: "square.grid.2x2", value: .explore) {
-                ExploreView(poseViewModel: poseViewModel, sequenceViewModel: sequenceViewModel)
-            }
-
-            Tab("My Sequences", systemImage: "list.bullet.rectangle", value: .mySequences) {
-                if isGuest {
-                    GuestFeatureView(feature: .sequences)
-                } else {
-                    SequenceListView(viewModel: sequenceViewModel, poses: poseViewModel.poses, communityViewModel: communityViewModel)
-                }
-            }
-
-            Tab("Community", systemImage: "person.3", value: .community) {
-                if isGuest {
-                    GuestFeatureView(feature: .community)
-                } else {
-                    CommunityView(
-                        sequenceViewModel: sequenceViewModel,
-                        communityViewModel: communityViewModel,
-                        poses: poseViewModel.poses,
-                        userProfile: userProfile
-                    )
-                }
-            }
-
-            Tab("Profile", systemImage: "person.circle", value: .profile) {
-                if isGuest {
-                    GuestFeatureView(feature: .profile)
-                } else {
-                    ProfileView(
-                        userProfile: userProfile,
-                        communityViewModel: communityViewModel,
-                        sequenceViewModel: sequenceViewModel,
-                        authViewModel: authViewModel,
-                        onNavigateToSequences: {
-                            selectedTab = .mySequences
-                        }
-                    )
+        // YogaTabBar switches between the tabs here rather than a system tab view, so it can have its own look.
+        // Like a tab view, each tab is made the first time it's opened and kept from then on.
+        ZStack {
+            ForEach(AppTab.allCases, id: \.self) { tab in
+                if tab == selectedTab || openedTabs.contains(tab) {
+                    let isSelected = tab == selectedTab
+                    content(for: tab)
+                        .opacity(isSelected ? 1 : 0)
+                        .allowsHitTesting(isSelected)
+                        .accessibilityHidden(!isSelected)
+                        .zIndex(isSelected ? 1 : 0)
                 }
             }
         }
+        // Tabs change at once, as in a tab view, while the bar's pill glides
+        .transaction(value: selectedTab) { $0.animation = nil }
+        .onChange(of: selectedTab, initial: true) { _, tab in
+            openedTabs.insert(tab)
+        }
+        .overlay(alignment: .bottom) {
+            // Tucked away under the keyboard, as the system's is
+            if !keyboardShown {
+                YogaTabBar(selection: $selectedTab)
+                    .padding(.bottom, bottomInset - YogaTabBar.drop(bottomInset: bottomInset))
+                    .ignoresSafeArea(.container, edges: .bottom)
+                    .ignoresSafeArea(.keyboard, edges: .bottom)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            withAnimation(.easeOut(duration: 0.2)) { keyboardShown = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            withAnimation(.easeOut(duration: 0.2)) { keyboardShown = false }
+        }
         .task {
             await setupListeners()
+        }
+    }
+
+    @ViewBuilder
+    private func content(for tab: AppTab) -> some View {
+        switch tab {
+        case .home: homeTab
+        case .explore: ExploreView(poseViewModel: poseViewModel, sequenceViewModel: sequenceViewModel)
+        case .mySequences: sequencesTab
+        case .community: communityTab
+        case .profile: profileTab
+        }
+    }
+
+    /// None while the keyboard is up and the bar is tucked away
+    private var tabBarSpace: CGFloat {
+        keyboardShown ? 0 : YogaTabBar.space(bottomInset: bottomInset)
+    }
+
+    @ViewBuilder
+    private var homeTab: some View {
+        if isGuest {
+            WelcomeView(poseViewModel: poseViewModel, sequenceViewModel: sequenceViewModel, selectedTab: $selectedTab)
+        } else {
+            HomeView(
+                authViewModel: authViewModel,
+                sequenceViewModel: sequenceViewModel,
+                poseViewModel: poseViewModel,
+                communityViewModel: communityViewModel,
+                userProfile: userProfile,
+                selectedTab: $selectedTab
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var sequencesTab: some View {
+        if isGuest {
+            GuestFeatureView(feature: .sequences)
+        } else {
+            SequenceListView(viewModel: sequenceViewModel, poses: poseViewModel.poses, communityViewModel: communityViewModel)
+        }
+    }
+
+    @ViewBuilder
+    private var communityTab: some View {
+        if isGuest {
+            GuestFeatureView(feature: .community)
+        } else {
+            CommunityView(
+                sequenceViewModel: sequenceViewModel,
+                communityViewModel: communityViewModel,
+                poses: poseViewModel.poses,
+                userProfile: userProfile
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var profileTab: some View {
+        if isGuest {
+            GuestFeatureView(feature: .profile)
+        } else {
+            ProfileView(
+                userProfile: userProfile,
+                communityViewModel: communityViewModel,
+                sequenceViewModel: sequenceViewModel,
+                authViewModel: authViewModel,
+                onNavigateToSequences: {
+                    selectedTab = .mySequences
+                }
+            )
         }
     }
 

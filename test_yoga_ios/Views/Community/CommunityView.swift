@@ -278,7 +278,7 @@ struct CommunityView: View {
             if communityViewModel.sharedSequences.isEmpty {
                 ContentUnavailableView(
                     "No Shared Sequences Yet",
-                    systemImage: "person.3",
+                    systemImage: "person.2",
                     description: Text("Be the first to share a sequence with the community!")
                 )
                 .frame(minHeight: 200)

@@ -76,7 +76,7 @@ struct WelcomeView: View {
                         Button {
                             selectedTab = .explore
                         } label: {
-                            Label("Start exploring poses", systemImage: "square.grid.2x2")
+                            Label("Start exploring poses", systemImage: "figure.yoga")
                         }
                         .buttonStyle(PillButtonStyle(prominent: true))
 

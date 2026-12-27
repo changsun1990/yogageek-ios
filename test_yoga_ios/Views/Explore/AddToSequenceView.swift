@@ -65,7 +65,7 @@ struct AddToSequenceView: View {
     private var emptyState: some View {
         Section {
             VStack(spacing: 16) {
-                Image(systemName: "list.bullet.rectangle")
+                Image(systemName: "rectangle.stack")
                     .font(.largeTitle)
                     .foregroundStyle(.secondary)
 

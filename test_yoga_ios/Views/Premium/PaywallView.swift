@@ -32,12 +32,12 @@ struct PaywallView: View {
 
                 VStack(alignment: .leading, spacing: 14) {
                     PremiumFeatureRow(
-                        icon: "list.bullet.rectangle",
+                        icon: "rectangle.stack",
                         title: "Build your own sequences",
                         detail: "Design, organize and edit sequences for any class or practice."
                     )
                     PremiumFeatureRow(
-                        icon: "person.3",
+                        icon: "person.2",
                         title: "Community sequences",
                         detail: "Open, practice, like and save the sequences other yogis share."
                     )

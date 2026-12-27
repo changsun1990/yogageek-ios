@@ -40,10 +40,10 @@ struct SequenceListView: View {
                 if !subscription.hasLoadedStatus {
                     ProgressView()
                 } else if !subscription.isPremium {
-                    PremiumLockedView(icon: "list.bullet.rectangle", title: "Build Your Own Sequences", message: lockedMessage)
+                    PremiumLockedView(icon: "rectangle.stack", title: "Build Your Own Sequences", message: lockedMessage)
                 } else if viewModel.allGroups.isEmpty {
                     ContentUnavailableView {
-                        Label("No Sequences Yet", systemImage: "list.bullet.rectangle")
+                        Label("No Sequences Yet", systemImage: "rectangle.stack")
                     } description: {
                         Text("Create your first sequence, or a group to organize them.")
                     } actions: {

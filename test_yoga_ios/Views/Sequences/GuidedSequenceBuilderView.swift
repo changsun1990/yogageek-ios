@@ -174,9 +174,10 @@ struct GuidedSequenceBuilderView: View {
     private var startingPointView: some View {
         VStack(spacing: 24) {
             Text("How would you like to begin building your sequence?")
-                .font(.yogaHeadline())
+                .font(.yogaTitle(22))
                 .multilineTextAlignment(.center)
                 .padding(.top, 20)
+                .padding(.horizontal)
 
             VStack(spacing: 16) {
                 StartingPointButton(

@@ -32,7 +32,7 @@ struct GuestFeatureView: View {
         case .sequences:
             Content(
                 navigationTitle: "My Sequences",
-                icon: "list.bullet.rectangle",
+                icon: "rectangle.stack",
                 badge: "Included in Premium",
                 title: "Build your own sequences",
                 message: "Plan your classes and home practice in YogaGeek, then practice them with guided timers.",
@@ -47,7 +47,7 @@ struct GuestFeatureView: View {
         case .community:
             Content(
                 navigationTitle: "Community",
-                icon: "person.3",
+                icon: "person.2",
                 badge: "Discussions free · Sequences in Premium",
                 title: "The YogaGeek community",
                 message: "Ask questions, share what's working, and practice flows other yogis have built.",
