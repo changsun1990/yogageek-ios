@@ -53,6 +53,7 @@ struct MainTabView: View {
         .onChange(of: selectedTab, initial: true) { _, tab in
             openedTabs.insert(tab)
         }
+        .yogaTabBarSpace(tabBarSpace) { bottomInset = $0 }
         .overlay(alignment: .bottom) {
             // Tucked away under the keyboard, as the system's is
             if !keyboardShown {

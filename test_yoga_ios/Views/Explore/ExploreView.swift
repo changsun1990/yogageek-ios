@@ -43,7 +43,8 @@ struct ExploreView: View {
                 poseViewModel.refresh()
             }
             .navigationTitle("Explore")
-            .searchable(text: $poseViewModel.searchText, prompt: "Search poses")
+            // Under the title rather than along the bottom, where the tab bar floats over it
+            .searchable(text: $poseViewModel.searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search poses")
             .navigationDestination(for: Pose.self) { pose in
                 PoseDetailView(pose: pose, poses: poseViewModel.poses, sequenceViewModel: sequenceViewModel)
             }
