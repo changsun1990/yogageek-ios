@@ -1,14 +1,18 @@
 const crypto = require("crypto");
 const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { defineSecret, defineString } = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
 const { initializeApp } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
+const { getFirestore } = require("firebase-admin/firestore");
 const { getStorage } = require("firebase-admin/storage");
 const { TextToSpeechClient } = require("@google-cloud/text-to-speech");
+const nodemailer = require("nodemailer");
 const { deleteUserData } = require("./accountDeletion");
 const billing = require("./billing");
 const appleMusic = require("./appleMusic");
+const signups = require("./signups");
 
 initializeApp();
 const textToSpeech = new TextToSpeechClient();
@@ -27,6 +31,18 @@ const STRIPE_PRICE_ID = defineString("STRIPE_PRICE_ID");
 const APPLE_MUSIC_PRIVATE_KEY = defineSecret("APPLE_MUSIC_PRIVATE_KEY");
 const APPLE_MUSIC_KEY_ID = defineString("APPLE_MUSIC_KEY_ID");
 const APPLE_TEAM_ID = defineString("APPLE_TEAM_ID");
+
+// The daily email about sign-ups and Premium, sent from YogaGeek's Google Workspace mailbox with an app password.
+// The address it goes to is a secret too, so it stays out of this public repository
+const REPORT_FROM = "support@yogatechie.com";
+const REPORT_SMTP_PASSWORD = defineSecret("REPORT_SMTP_PASSWORD");
+const REPORT_TO = defineSecret("REPORT_TO");
+
+// What Google Ads signs in with to fetch the sign-ups from its ad clicks each day, a file for each of its
+// conversion actions, since Google Ads connects each action to a file of its own
+const ADS_FEED_USER = "googleads";
+const ADS_FEED_PASSWORD = defineSecret("ADS_FEED_PASSWORD");
+const ADS_FEEDS = { "/signups.csv": signups.SIGNUP_CONVERSION, "/free-trials.csv": signups.TRIAL_CONVERSION };
 
 // Limits that keep one call cheap; the app sends phrases in batches of this size
 const MAX_PHRASES = 20;
@@ -152,6 +168,60 @@ exports.stripeWebhook = onRequest(
   { maxInstances: 5, memory: "256MiB", secrets: [STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET] },
   (req, res) => billing.handleWebhook(billing.stripeClient(STRIPE_SECRET_KEY.value()), STRIPE_WEBHOOK_SECRET.value(), req, res),
 );
+
+/**
+ * The sign-ups or free months that came from Google ad clicks, as files Google Ads fetches each day on its
+ * schedule (Tools > Data manager), signing in with a username and password: .../googleAdsConversions/signups.csv
+ * and .../googleAdsConversions/free-trials.csv
+ */
+exports.googleAdsConversions = onRequest(
+  { maxInstances: 2, memory: "256MiB", secrets: [ADS_FEED_PASSWORD] },
+  async (req, res) => {
+    const conversionName = ADS_FEEDS[req.path];
+    if (!conversionName) {
+      res.status(404).send("Not found");
+      return;
+    }
+    if (!signedInAs(req.headers.authorization, ADS_FEED_USER, ADS_FEED_PASSWORD.value())) {
+      res.set("WWW-Authenticate", 'Basic realm="YogaGeek"').status(401).send("Sign in");
+      return;
+    }
+    try {
+      res.type("text/csv").send(await signups.conversionsCSV(conversionName));
+    } catch (error) {
+      logger.error("Listing conversions for Google Ads failed", { error: error.message });
+      res.status(500).send("Try again");
+    }
+  },
+);
+
+/** Every morning, an email about who signed up and what changed in Premium since the last one */
+exports.dailyReport = onSchedule(
+  { schedule: "every day 08:00", timeZone: "America/Los_Angeles", memory: "256MiB", timeoutSeconds: 120, secrets: [REPORT_SMTP_PASSWORD, REPORT_TO] },
+  async () => {
+    const stateRef = getFirestore().doc("admin/dailyReport");
+    const report = await signups.dailyReport((await stateRef.get()).data() ?? null);
+    const mailer = nodemailer.createTransport({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      auth: { user: REPORT_FROM, pass: REPORT_SMTP_PASSWORD.value() },
+    });
+    await mailer.sendMail({ from: `YogaGeek <${REPORT_FROM}>`, to: REPORT_TO.value(), subject: report.subject, text: report.text, html: report.html });
+    // Saved only once it's sent, so the next report covers a day that failed
+    await stateRef.set(report.state);
+    logger.info("Daily report sent", { subject: report.subject });
+  },
+);
+
+/** Whether a request's Basic sign-in matches, compared in constant time */
+function signedInAs(header, user, password) {
+  const match = /^Basic ([A-Za-z0-9+/=]+)$/.exec(header ?? "");
+  if (!match) return false;
+  const given = Buffer.from(match[1], "base64").toString();
+  const digest = (text) => crypto.createHash("sha256").update(text).digest();
+  return crypto.timingSafeEqual(digest(given), digest(`${user}:${password}`));
+}
 
 async function recordingURL(bucket, text) {
   const key = crypto.createHash("sha256").update(`${VOICE}|${SPEAKING_RATE}|${text}`).digest("hex");

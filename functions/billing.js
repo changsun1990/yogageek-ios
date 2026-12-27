@@ -264,4 +264,4 @@ async function redeemBetaCode(stripe, request) {
 
 const stripeClient = (secretKey) => new Stripe(secretKey);
 
-module.exports = { stripeClient, createCheckoutSession, createBillingPortalSession, handleWebhook, deleteStripeCustomer, redeemBetaCode };
+module.exports = { TRIAL_DAYS, stripeClient, createCheckoutSession, createBillingPortalSession, handleWebhook, deleteStripeCustomer, redeemBetaCode };
