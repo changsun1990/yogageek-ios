@@ -288,6 +288,7 @@ struct PracticeView: View {
                 Color.yogaCardBackground
 
                 poseImageContent(size: proxy.size)
+                    .scaleEffect(x: viewModel.currentPoseEntry?.mirrored == true ? -1 : 1)
                     .id(viewModel.currentIndex)
                     .transition(.asymmetric(
                         insertion: .move(edge: goingForward ? .trailing : .leading),
@@ -357,6 +358,19 @@ struct PracticeView: View {
                 .transition(.opacity)
                 .animation(.easeInOut(duration: 0.25), value: viewModel.currentIndex)
 
+            // Which round, and which time in a row, as on the website
+            if let step = viewModel.currentStep, step.rounds > 1 || step.reps > 1 {
+                HStack(spacing: 6) {
+                    if step.rounds > 1 {
+                        repeatBadge("Round \(step.round) of \(step.rounds)", systemImage: "repeat")
+                    }
+                    if step.reps > 1 {
+                        repeatBadge("\(step.rep) of \(step.reps) times", systemImage: nil)
+                    }
+                }
+                .padding(.top, 2)
+            }
+
             // Cue text (user custom cues first, then pose sample cues)
             let cues = activeCues
             if !cues.characters.isEmpty {
@@ -368,6 +382,20 @@ struct PracticeView: View {
                     .padding(.top, 6)
             }
         }
+    }
+
+    private func repeatBadge(_ text: String, systemImage: String?) -> some View {
+        HStack(spacing: 4) {
+            if let systemImage {
+                Image(systemName: systemImage)
+            }
+            Text(text)
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(Color.yogaPrimary)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .background(Color.yogaPrimary.opacity(0.12), in: Capsule())
     }
 
     private var currentPoseName: String {

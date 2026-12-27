@@ -150,21 +150,7 @@ class SequenceViewModel {
     }
 
     func copySection(_ section: YogaSection) -> YogaSection {
-        YogaSection(
-            name: section.name,
-            poses: section.poses.map { pose in
-                PoseEntry(
-                    poseId: pose.poseId,
-                    customCues: pose.customCues,
-                    notes: pose.notes,
-                    duration: pose.duration,
-                    customName: pose.customName,
-                    customSanskrit: pose.customSanskrit,
-                    breath: pose.breath
-                )
-            },
-            sectionDuration: section.sectionDuration
-        )
+        section.copy()
     }
 
     func appendSectionToSequence(_ section: YogaSection, sequenceId: String) {

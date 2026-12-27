@@ -38,15 +38,32 @@ enum TimingMode {
     case flow         // no timer, poses scroll slowly
 }
 
+/// One pose, once. A pose repeated several times, and each round of a repeated section, are steps of their own,
+/// as on the website
+struct PracticeStep {
+    let sectionIndex: Int
+    let sectionName: String
+    let poseEntry: PoseEntry
+    let pose: Pose?
+    /// Which round of the section this is, from 1, of how many
+    let round: Int
+    let rounds: Int
+    /// Which time in a row for the pose, from 1, of how many
+    let rep: Int
+    let reps: Int
+}
+
 @Observable
 class PracticeViewModel {
     // Practice data
     let sequence: YogaSequence
     let poses: [Pose]
     let isSectionPractice: Bool
-    private(set) var flattenedPoses: [(sectionName: String, poseEntry: PoseEntry, pose: Pose?)] = []
-    /// Effective section durations (may include distributed sequence target)
+    private(set) var flattenedPoses: [PracticeStep] = []
+    /// Effective section durations, for each round (may include distributed sequence target)
     private var effectiveSectionDurations: [String: Int] = [:]
+    /// Where practice starts, and starts again
+    private var startIndex = 0
 
     // Current state
     var currentIndex: Int = 0
@@ -77,11 +94,12 @@ class PracticeViewModel {
     // MARK: - Timing Mode
 
     var currentTimingMode: TimingMode {
-        timingModeForSection(currentSectionName)
+        currentStep.map { timingMode(forSection: $0.sectionIndex) } ?? .flow
     }
 
-    func timingModeForSection(_ sectionName: String) -> TimingMode {
-        guard let section = sequence.sections.first(where: { $0.name == sectionName }) else { return .flow }
+    func timingMode(forSection index: Int) -> TimingMode {
+        guard sequence.sections.indices.contains(index) else { return .flow }
+        let section = sequence.sections[index]
         // If any pose in the section has an explicit duration → perPose
         if section.poses.contains(where: { $0.duration != nil }) {
             return .perPose
@@ -96,19 +114,20 @@ class PracticeViewModel {
 
     // MARK: - Computed Properties
 
+    var currentStep: PracticeStep? {
+        flattenedPoses.indices.contains(currentIndex) ? flattenedPoses[currentIndex] : nil
+    }
+
     var currentSectionName: String {
-        guard currentIndex < flattenedPoses.count else { return "" }
-        return flattenedPoses[currentIndex].sectionName
+        currentStep?.sectionName ?? ""
     }
 
     var currentPoseEntry: PoseEntry? {
-        guard currentIndex < flattenedPoses.count else { return nil }
-        return flattenedPoses[currentIndex].poseEntry
+        currentStep?.poseEntry
     }
 
     var currentPose: Pose? {
-        guard currentIndex < flattenedPoses.count else { return nil }
-        return flattenedPoses[currentIndex].pose
+        currentStep?.pose
     }
 
     var upcomingPose: Pose? {
@@ -130,11 +149,11 @@ class PracticeViewModel {
         return Double(duration - timeRemaining) / Double(duration)
     }
 
-    /// All poses in the current section (for section-level and flow display)
+    /// This round's poses, each once (for section-level and flow display)
     var currentSectionPoses: [(poseEntry: PoseEntry, pose: Pose?)] {
-        let sectionName = currentSectionName
+        guard let current = currentStep else { return [] }
         return flattenedPoses
-            .filter { $0.sectionName == sectionName }
+            .filter { $0.sectionIndex == current.sectionIndex && $0.round == current.round && $0.rep == 1 }
             .map { (poseEntry: $0.poseEntry, pose: $0.pose) }
     }
 
@@ -142,16 +161,18 @@ class PracticeViewModel {
     /// Priority: sequence.targetDuration → sum of pose durations → sum of section durations.
     var sessionTotalDuration: Int {
         if sequence.targetDuration > 0 { return sequence.targetDuration }
+        // Every time a pose repeats, in every round
         let poseDurations = flattenedPoses.reduce(0) { $0 + ($1.poseEntry.duration ?? 0) }
         if poseDurations > 0 { return poseDurations }
         return sequence.sections.reduce(0) {
-            $0 + (effectiveSectionDurations[$1.id] ?? $1.sectionDuration ?? 0)
+            $0 + (effectiveSectionDurations[$1.id] ?? $1.sectionDuration ?? 0) * $1.rounds
         }
     }
 
-    /// The section-level total duration
+    /// The current section's timer, for one round
     var sectionTotalDuration: Int {
-        guard let section = sequence.sections.first(where: { $0.name == currentSectionName }) else { return 0 }
+        guard let current = currentStep else { return 0 }
+        let section = sequence.sections[current.sectionIndex]
         return effectiveSectionDurations[section.id] ?? section.sectionDuration ?? 0
     }
 
@@ -178,31 +199,29 @@ class PracticeViewModel {
     }
 
     var currentSectionIndex: Int {
-        let name = currentSectionName
-        return sequence.sections.firstIndex(where: { $0.name == name }) ?? 0
+        currentStep?.sectionIndex ?? 0
     }
 
     var totalSections: Int {
         sequence.sections.count
     }
 
-    /// 1-based pose number within the current section
+    /// 1-based step number within the current section, over all its rounds
     var currentPoseIndexInSection: Int {
-        let name = currentSectionName
-        let sectionIndices = flattenedPoses.indices.filter { flattenedPoses[$0].sectionName == name }
-        return (sectionIndices.firstIndex(of: currentIndex) ?? 0) + 1
+        let sectionStart = flattenedPoses.firstIndex { $0.sectionIndex == currentSectionIndex } ?? currentIndex
+        return currentIndex - sectionStart + 1
     }
 
     var totalPosesInSection: Int {
-        currentSectionPoses.count
+        flattenedPoses.filter { $0.sectionIndex == currentSectionIndex }.count
     }
 
     var hasNextSection: Bool {
-        currentSectionIndex < sequence.sections.count - 1
+        flattenedPoses.contains { $0.sectionIndex > currentSectionIndex }
     }
 
     var hasPreviousSection: Bool {
-        currentSectionIndex > 0
+        flattenedPoses.contains { $0.sectionIndex < currentSectionIndex }
     }
 
     // MARK: - Init
@@ -215,11 +234,10 @@ class PracticeViewModel {
         flattenPoses()
         setupAudioSession()
 
-        if let sectionIndex = startAtSection, sectionIndex < sequence.sections.count {
-            let sectionName = sequence.sections[sectionIndex].name
-            if let index = flattenedPoses.firstIndex(where: { $0.sectionName == sectionName }) {
-                currentIndex = index
-            }
+        if let sectionIndex = startAtSection,
+           let index = flattenedPoses.firstIndex(where: { $0.sectionIndex == sectionIndex }) {
+            startIndex = index
+            currentIndex = index
         }
 
         initializeTimers()
@@ -238,7 +256,7 @@ class PracticeViewModel {
     }
 
     /// If sequence has targetDuration and no sections/poses have durations,
-    /// distribute evenly across sections as implicit sectionDuration.
+    /// distribute evenly across sections as implicit sectionDuration, shared between a section's rounds.
     private func distributeSequenceDuration() {
         guard sequence.targetDuration > 0 else { return }
         let allSectionsEmpty = sequence.sections.allSatisfy { section in
@@ -251,7 +269,7 @@ class PracticeViewModel {
 
         let perSection = sequence.targetDuration / nonEmptySections.count
         for section in nonEmptySections {
-            effectiveSectionDurations[section.id] = perSection
+            effectiveSectionDurations[section.id] = perSection / section.rounds
         }
     }
 
@@ -269,10 +287,17 @@ class PracticeViewModel {
 
     private func flattenPoses() {
         flattenedPoses = []
-        for section in sequence.sections {
-            for poseEntry in section.poses {
-                let pose = poses.first { $0.id == poseEntry.poseId }
-                flattenedPoses.append((sectionName: section.name, poseEntry: poseEntry, pose: pose))
+        for (sectionIndex, section) in sequence.sections.enumerated() {
+            for round in 1...section.rounds {
+                for poseEntry in section.poses {
+                    let pose = poses.first { $0.id == poseEntry.poseId }
+                    for rep in 1...poseEntry.reps {
+                        flattenedPoses.append(PracticeStep(
+                            sectionIndex: sectionIndex, sectionName: section.name, poseEntry: poseEntry, pose: pose,
+                            round: round, rounds: section.rounds, rep: rep, reps: poseEntry.reps
+                        ))
+                    }
+                }
             }
         }
     }
@@ -299,19 +324,13 @@ class PracticeViewModel {
         guard !isComplete else { return }
         isPlaying = true
         announcePose()
-        switch currentTimingMode {
-        case .perPose:
-            if !currentPoseIsTimed {
-                // Pose has no explicit duration — use the default so playback
-                // doesn't get stuck waiting for a manual tap.
-                timeRemaining = Self.defaultPoseDuration
-            }
-            startTimer()
-        case .sectionLevel:
-            startTimer()
-        case .flow:
-            startTimer() // needed for session elapsed tracking
+        if currentTimingMode == .perPose, !currentPoseIsTimed {
+            // Pose has no explicit duration — use the default so playback
+            // doesn't get stuck waiting for a manual tap.
+            timeRemaining = Self.defaultPoseDuration
         }
+        // In flow too, to count the session's time
+        startTimer()
     }
 
     func pause() {
@@ -334,120 +353,72 @@ class PracticeViewModel {
             complete()
             return
         }
-        stopTimer()
-        currentIndex += 1
-        timeRemaining = durationForPose(at: currentIndex)
-        playChime()
-
-        // Check if we entered a new section with different timing mode
-        let newMode = currentTimingMode
-        if isPlaying {
-            announcePose()
-            switch newMode {
-            case .perPose:
-                if !currentPoseIsTimed {
-                    // No explicit duration — use the default so playback keeps flowing.
-                    timeRemaining = Self.defaultPoseDuration
-                }
-                startTimer()
-            case .sectionLevel:
-                sectionTimeRemaining = sectionTotalDuration
-                startTimer()
-            case .flow:
-                break
-            }
-        } else if newMode == .sectionLevel {
-            sectionTimeRemaining = sectionTotalDuration
-        }
-    }
-
-    func nextSection() {
-        guard hasNextSection else {
-            complete()
-            return
-        }
-        stopTimer()
-        let nextSectionIdx = currentSectionIndex + 1
-        let nextSectionName = sequence.sections[nextSectionIdx].name
-        if let poseIdx = flattenedPoses.firstIndex(where: { $0.sectionName == nextSectionName }) {
-            currentIndex = poseIdx
-        }
-        playChime()
-
-        let newMode = currentTimingMode
-        switch newMode {
-        case .sectionLevel:
-            sectionTimeRemaining = sectionTotalDuration
-            if isPlaying { startTimer() }
-        case .perPose:
-            timeRemaining = durationForPose(at: currentIndex)
-            if isPlaying {
-                if !currentPoseIsTimed { timeRemaining = Self.defaultPoseDuration }
-                startTimer()
-            }
-        case .flow:
-            break
-        }
-        if isPlaying { announcePose() }
-    }
-
-    func previousSection() {
-        guard hasPreviousSection else { return }
-        stopTimer()
-        let prevSectionIdx = currentSectionIndex - 1
-        let prevSectionName = sequence.sections[prevSectionIdx].name
-        if let poseIdx = flattenedPoses.firstIndex(where: { $0.sectionName == prevSectionName }) {
-            currentIndex = poseIdx
-        }
-        playChime()
-
-        let newMode = currentTimingMode
-        switch newMode {
-        case .sectionLevel:
-            sectionTimeRemaining = sectionTotalDuration
-            if isPlaying { startTimer() }
-        case .perPose:
-            timeRemaining = durationForPose(at: currentIndex)
-            if isPlaying {
-                if !currentPoseIsTimed { timeRemaining = Self.defaultPoseDuration }
-                startTimer()
-            }
-        case .flow:
-            break
-        }
-        if isPlaying { announcePose() }
+        move(to: currentIndex + 1)
     }
 
     private func previousPose() {
         guard currentIndex > 0 else { return }
-        stopTimer()
-        currentIndex -= 1
-        timeRemaining = durationForPose(at: currentIndex)
-        playChime()
+        move(to: currentIndex - 1)
+    }
 
-        let newMode = currentTimingMode
-        if isPlaying {
-            announcePose()
-            switch newMode {
-            case .perPose:
-                if !currentPoseIsTimed {
-                    timeRemaining = Self.defaultPoseDuration
-                }
-                startTimer()
-            case .sectionLevel:
-                sectionTimeRemaining = sectionTotalDuration
-                startTimer()
-            case .flow:
-                break
+    func nextSection() {
+        guard let target = flattenedPoses.firstIndex(where: { $0.sectionIndex > currentSectionIndex }) else {
+            complete()
+            return
+        }
+        move(to: target)
+    }
+
+    /// The next round of this section, or the next section after its last round
+    func nextRound() {
+        guard let current = currentStep,
+              let target = flattenedPoses.indices.first(where: {
+                  $0 > currentIndex && (flattenedPoses[$0].sectionIndex != current.sectionIndex || flattenedPoses[$0].round != current.round)
+              }) else {
+            complete()
+            return
+        }
+        move(to: target)
+    }
+
+    func previousSection() {
+        guard let sectionStart = flattenedPoses.firstIndex(where: { $0.sectionIndex == currentSectionIndex }) else { return }
+        // Partway through a section, back goes to its start first
+        if currentIndex > sectionStart {
+            move(to: sectionStart, resetSection: true)
+        } else if sectionStart > 0 {
+            let previousSection = flattenedPoses[sectionStart - 1].sectionIndex
+            if let previousStart = flattenedPoses.firstIndex(where: { $0.sectionIndex == previousSection }) {
+                move(to: previousStart)
             }
-        } else if newMode == .sectionLevel {
+        }
+    }
+
+    /// Goes to a step: each round of a section starts like a new section, with its timer from the top
+    private func move(to index: Int, resetSection: Bool = false) {
+        guard flattenedPoses.indices.contains(index), let previous = currentStep else { return }
+        let target = flattenedPoses[index]
+        let newRound = previous.sectionIndex != target.sectionIndex || previous.round != target.round
+        stopTimer()
+        currentIndex = index
+        timeRemaining = durationForPose(at: index)
+        if newRound || resetSection {
             sectionTimeRemaining = sectionTotalDuration
         }
+        playChime()
+
+        guard isPlaying else { return }
+        announcePose()
+        if currentTimingMode == .perPose, !currentPoseIsTimed {
+            // No explicit duration — use the default so playback keeps flowing.
+            timeRemaining = Self.defaultPoseDuration
+        }
+        startTimer()
     }
 
     func restart() {
         stopTimer()
-        currentIndex = 0
+        currentIndex = startIndex
         isComplete = false
         sessionTimeElapsed = 0
         initializeTimers()
@@ -492,13 +463,13 @@ class PracticeViewModel {
 
     private func tickSection() {
         guard sectionTimeRemaining > 0 else {
-            nextSection()
+            nextRound()
             return
         }
         sectionTimeRemaining -= 1
         if sectionTimeRemaining == 0 {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                self?.nextSection()
+                self?.nextRound()
             }
         }
     }
@@ -523,11 +494,27 @@ class PracticeViewModel {
 
     private func announcePose() {
         guard audioEnabled, currentPoseEntry != nil else { return }
-        var phrases = [spokenName(at: currentIndex)]
-        if readCuesEnabled {
-            phrases += cuesForSpeech(at: currentIndex)
+        speaker.speak(phrases(at: currentIndex, withCues: readCuesEnabled))
+    }
+
+    /// What practice says for a step: the round when one starts, the pose's name and how many times, and its cues
+    private func phrases(at index: Int, withCues: Bool) -> [String] {
+        let step = flattenedPoses[index]
+        // After the first time, a repeated pose is counted rather than named again
+        if step.rep > 1 { return [String(step.rep)] }
+        var phrases: [String] = []
+        let before = index > 0 ? flattenedPoses[index - 1] : nil
+        if step.rounds > 1, before?.sectionIndex != step.sectionIndex || before?.round != step.round {
+            phrases.append("Round \(step.round) of \(step.rounds)")
         }
-        speaker.speak(phrases)
+        phrases.append(spokenName(at: index))
+        if step.reps > 1 {
+            phrases.append("\(step.reps) times")
+        }
+        if withCues {
+            phrases += cuesForSpeech(at: index)
+        }
+        return phrases
     }
 
     /// Whether practice itself just said `word` (like "back" in a cue), so voice commands can ignore it
@@ -544,20 +531,14 @@ class PracticeViewModel {
     /// Fetches natural-voice recordings for everything practice will say, starting with the current pose
     func prepareSpeech() async {
         let upcoming = Array(flattenedPoses.indices.dropFirst(currentIndex)) + Array(flattenedPoses.indices.prefix(currentIndex))
-        var phrases: [String] = []
-        for index in upcoming {
-            phrases.append(spokenName(at: index))
-            if readCuesEnabled {
-                phrases += cuesForSpeech(at: index)
-            }
-        }
-        await SpeechClipService.shared.prefetch(phrases)
+        let upcomingPhrases = upcoming.flatMap { phrases(at: $0, withCues: readCuesEnabled) }
+        await SpeechClipService.shared.prefetch(upcomingPhrases)
     }
 
     /// The user's cues for a pose, or the library cues when they haven't written any, as plain text
     private func cuesForSpeech(at index: Int) -> [String] {
         guard index < flattenedPoses.count else { return [] }
-        let (_, entry, pose) = flattenedPoses[index]
+        let entry = flattenedPoses[index].poseEntry, pose = flattenedPoses[index].pose
         let cues = entry.customCues.isEmpty
             ? pose?.sampleCues ?? []
             : entry.customCues.map { String(CueMarkdown.attributedString(from: [$0], separator: "").characters) }

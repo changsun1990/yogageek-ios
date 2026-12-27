@@ -158,17 +158,8 @@ struct CopyFromExistingView: View {
         let copiedSections = selectedSections.map { selection in
             YogaSection(
                 name: selection.section.name,
-                poses: selection.section.poses.map { pose in
-                    PoseEntry(
-                        poseId: pose.poseId,
-                        customCues: pose.customCues,
-                        notes: pose.notes,
-                        duration: pose.duration,
-                        customName: pose.customName,
-                        customSanskrit: pose.customSanskrit,
-                        breath: pose.breath
-                    )
-                }
+                poses: selection.section.poses.map { $0.copy() },
+                repetitions: selection.section.repetitions
             )
         }
 

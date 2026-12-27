@@ -25,6 +25,7 @@ struct SectionEditorView: View {
     @State private var draggingPoseId: String?
     @State private var showingDurationInput = false
     @State private var durationMinutesText = ""
+    @State private var showingRounds = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -47,6 +48,22 @@ struct SectionEditorView: View {
                     .font(.yogaHeadline())
 
                 Spacer()
+
+                if section.rounds > 1 {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { showingRounds.toggle() }
+                    } label: {
+                        Text("×\(section.rounds)")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(Color.yogaPrimary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.yogaPrimary.opacity(0.12), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.trailing, 4)
+                    .accessibilityLabel("\(section.rounds) rounds")
+                }
 
                 // Pose count and duration
                 Text("\(section.poses.count) poses")
@@ -98,6 +115,12 @@ struct SectionEditorView: View {
 
                     if onMoveUp != nil || onMoveDown != nil {
                         Divider()
+                    }
+
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { showingRounds.toggle() }
+                    } label: {
+                        Label("Repeat Section", systemImage: "repeat")
                     }
 
                     if !section.poses.isEmpty {
@@ -154,6 +177,10 @@ struct SectionEditorView: View {
                 sectionDurationEditor
             }
 
+            if showingRounds {
+                sectionRoundsEditor
+            }
+
             // Section content
             if isExpanded {
                 VStack(spacing: 0) {
@@ -195,16 +222,7 @@ struct SectionEditorView: View {
                                         }
                                     },
                                     onDuplicate: {
-                                        let original = poseEntry
-                                        let duplicate = PoseEntry(
-                                            poseId: original.poseId,
-                                            customCues: original.customCues,
-                                            notes: original.notes,
-                                            duration: original.duration,
-                                            customName: original.customName,
-                                            customSanskrit: original.customSanskrit,
-                                            breath: original.breath
-                                        )
+                                        let duplicate = poseEntry.copy()
                                         if let idx = section.poses.firstIndex(where: { $0.id == poseEntry.id }) {
                                             withAnimation { section.poses.insert(duplicate, at: idx + 1) }
                                         }
@@ -330,6 +348,28 @@ struct SectionEditorView: View {
         .transition(.opacity.combined(with: .move(edge: .top)))
     }
 
+    /// How many times practice goes through the section's poses, like 5 rounds of Sun Salutation A
+    private var sectionRoundsEditor: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Stepper(value: Binding(
+                get: { section.rounds },
+                set: { section.repetitions = PoseEntry.repetitions($0) }
+            ), in: 1...PoseEntry.maxRepetitions) {
+                Label(section.rounds == 1 ? "Once through" : "\(section.rounds) rounds", systemImage: "repeat")
+                    .font(.subheadline.weight(.medium))
+            }
+            Text(section.rounds > 1
+                 ? "Practice goes through these poses \(section.rounds) times\(section.sectionDuration != nil ? ", with the section time for each round" : "")."
+                 : "Practice these poses more than once, like 5 rounds of Sun Salutation A.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(Color.yogaPrimary.opacity(0.05))
+        .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+
     private var formattedDuration: String {
         let totalSeconds = section.effectiveDuration
         if totalSeconds == 0 {
@@ -390,6 +430,7 @@ struct PoseRowView: View {
                     HStack(spacing: 12) {
                         if let pose, !pose.imageURL.isEmpty {
                             PoseImageView(imageURL: pose.imageURL, size: 50, cornerRadius: 10)
+                                .scaleEffect(x: poseEntry.mirrored ? -1 : 1)
                                 .shadow(color: .black.opacity(0.1), radius: 2, x: 0, y: 1)
                         } else {
                             Image(systemName: "figure.yoga")
@@ -401,11 +442,25 @@ struct PoseRowView: View {
                         }
 
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(poseEntry.displayName(for: pose))
-                                .font(.subheadline)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
+                            HStack(spacing: 5) {
+                                Text(poseEntry.displayName(for: pose))
+                                    .font(.subheadline)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                                if poseEntry.reps > 1 {
+                                    Text("×\(poseEntry.reps)")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(Color.yogaPrimary)
+                                        .accessibilityLabel("\(poseEntry.reps) times")
+                                }
+                                if poseEntry.mirrored {
+                                    Image(systemName: "arrow.left.and.right.righttriangle.left.righttriangle.right")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                        .accessibilityLabel("Flipped")
+                                }
+                            }
 
                             let sanskrit = poseEntry.displaySanskrit(for: pose)
                             if !sanskrit.isEmpty {
@@ -478,9 +533,15 @@ struct PoseRowView: View {
                         Button { duplicate() } label: {
                             Label("Duplicate", systemImage: "doc.on.doc")
                         }
-
-                        Divider()
                     }
+
+                    Button {
+                        poseEntry.mirrored.toggle()
+                    } label: {
+                        Label(poseEntry.mirrored ? "Unflip the Pose" : "Flip the Pose", systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right")
+                    }
+
+                    Divider()
 
                     Button(role: .destructive, action: onDelete) {
                         Label("Remove Pose", systemImage: "trash")
@@ -609,6 +670,29 @@ struct PoseRowView: View {
                                 .buttonStyle(.plain)
                             }
                         }
+                    }
+                    .padding(.horizontal, 14)
+
+                    // Repeat and direction, as on the website
+                    VStack(alignment: .leading, spacing: 6) {
+                        Stepper(value: Binding(
+                            get: { poseEntry.reps },
+                            set: { poseEntry.repetitions = PoseEntry.repetitions($0) }
+                        ), in: 1...PoseEntry.maxRepetitions) {
+                            Label(poseEntry.reps == 1 ? "Once" : "\(poseEntry.reps) times in a row", systemImage: "repeat")
+                                .font(.subheadline)
+                        }
+                        if poseEntry.reps > 1, poseEntry.duration != nil {
+                            Text("The duration is for each time.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Toggle(isOn: $poseEntry.mirrored) {
+                            Label("Flip the pose", systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right")
+                                .font(.subheadline)
+                        }
+                        .tint(Color.yogaPrimary)
                     }
                     .padding(.horizontal, 14)
 

@@ -233,26 +233,7 @@ class SequenceService {
         let data = document.data()
         guard let name = data["name"] as? String else { return nil }
 
-        let sections = (data["sections"] as? [[String: Any]] ?? []).compactMap { sectionData -> YogaSection? in
-            guard let sectionId = sectionData["id"] as? String,
-                  let sectionName = sectionData["name"] as? String else { return nil }
-
-            let poses = (sectionData["poses"] as? [[String: Any]] ?? []).compactMap { poseData -> PoseEntry? in
-                guard let poseEntryId = poseData["id"] as? String,
-                      let poseId = poseData["poseId"] as? String else { return nil }
-                return PoseEntry(
-                    id: poseEntryId,
-                    poseId: poseId,
-                    customCues: poseData["customCues"] as? [String] ?? [],
-                    notes: poseData["notes"] as? String ?? "",
-                    duration: poseData["duration"] as? Int,
-                    customName: poseData["customName"] as? String,
-                    customSanskrit: poseData["customSanskrit"] as? String,
-                    breath: poseData["breath"] as? String ?? ""
-                )
-            }
-            return YogaSection(id: sectionId, name: sectionName, poses: poses, sectionDuration: sectionData["sectionDuration"] as? Int)
-        }
+        let sections = (data["sections"] as? [[String: Any]] ?? []).compactMap(parseSection)
 
         let createdAt: Date
         if let timestamp = data["createdAt"] as? Timestamp {
@@ -339,7 +320,77 @@ class SequenceService {
         }
     }
 
+    /// A section as the app and the website both store it; nil when it's missing its id or name
+    static func parseSection(_ data: [String: Any]) -> YogaSection? {
+        guard let id = data["id"] as? String, let name = data["name"] as? String else { return nil }
+        return YogaSection(
+            id: id,
+            name: name,
+            poses: (data["poses"] as? [[String: Any]] ?? []).compactMap(parsePoseEntry),
+            sectionDuration: data["sectionDuration"] as? Int,
+            repetitions: PoseEntry.repetitions(data["repetitions"] as? Int)
+        )
+    }
+
+    /// A pose in a section; also how YogaGeek's templates keep their poses
+    static func parsePoseEntry(_ data: [String: Any]) -> PoseEntry? {
+        guard let id = data["id"] as? String, let poseId = data["poseId"] as? String else { return nil }
+        return PoseEntry(
+            id: id,
+            poseId: poseId,
+            customCues: data["customCues"] as? [String] ?? [],
+            notes: data["notes"] as? String ?? "",
+            duration: data["duration"] as? Int,
+            customName: data["customName"] as? String,
+            customSanskrit: data["customSanskrit"] as? String,
+            breath: data["breath"] as? String ?? "",
+            repetitions: PoseEntry.repetitions(data["repetitions"] as? Int),
+            mirrored: data["mirrored"] as? Bool == true
+        )
+    }
+
     // MARK: - Encoding Helpers
+
+    static func encodeSection(_ section: YogaSection) -> [String: Any] {
+        var data: [String: Any] = [
+            "id": section.id,
+            "name": section.name,
+            "poses": section.poses.map(encodePoseEntry)
+        ]
+        if let sectionDuration = section.sectionDuration {
+            data["sectionDuration"] = sectionDuration
+        }
+        if let repetitions = section.repetitions {
+            data["repetitions"] = repetitions
+        }
+        return data
+    }
+
+    static func encodePoseEntry(_ pose: PoseEntry) -> [String: Any] {
+        var data: [String: Any] = [
+            "id": pose.id,
+            "poseId": pose.poseId,
+            "customCues": pose.customCues,
+            "notes": pose.notes,
+            "breath": pose.breath
+        ]
+        if let duration = pose.duration {
+            data["duration"] = duration
+        }
+        if let customName = pose.customName {
+            data["customName"] = customName
+        }
+        if let customSanskrit = pose.customSanskrit {
+            data["customSanskrit"] = customSanskrit
+        }
+        if let repetitions = pose.repetitions {
+            data["repetitions"] = repetitions
+        }
+        if pose.mirrored {
+            data["mirrored"] = true
+        }
+        return data
+    }
 
     static func encodeSequence(_ sequence: YogaSequence, userId: String) -> [String: Any] {
         var data = encodeSequenceMap(sequence)
@@ -348,41 +399,10 @@ class SequenceService {
     }
 
     static func encodeSequenceMap(_ sequence: YogaSequence) -> [String: Any] {
-        let sections: [[String: Any]] = sequence.sections.map { section in
-            let poses: [[String: Any]] = section.poses.map { pose in
-                var poseData: [String: Any] = [
-                    "id": pose.id,
-                    "poseId": pose.poseId,
-                    "customCues": pose.customCues,
-                    "notes": pose.notes,
-                    "breath": pose.breath
-                ]
-                if let duration = pose.duration {
-                    poseData["duration"] = duration
-                }
-                if let customName = pose.customName {
-                    poseData["customName"] = customName
-                }
-                if let customSanskrit = pose.customSanskrit {
-                    poseData["customSanskrit"] = customSanskrit
-                }
-                return poseData
-            }
-            var sectionData: [String: Any] = [
-                "id": section.id,
-                "name": section.name,
-                "poses": poses
-            ]
-            if let sectionDuration = section.sectionDuration {
-                sectionData["sectionDuration"] = sectionDuration
-            }
-            return sectionData
-        }
-
         var data: [String: Any] = [
             "name": sequence.name,
             "description": sequence.description,
-            "sections": sections,
+            "sections": sequence.sections.map(encodeSection),
             "group": sequence.group,
             "createdAt": Timestamp(date: sequence.createdAt),
             "updatedAt": Timestamp(date: sequence.updatedAt)
@@ -397,26 +417,7 @@ class SequenceService {
     }
 
     private static func parseSequenceFromMap(_ data: [String: Any]) -> YogaSequence {
-        let sections = (data["sections"] as? [[String: Any]] ?? []).compactMap { sectionData -> YogaSection? in
-            guard let sectionId = sectionData["id"] as? String,
-                  let sectionName = sectionData["name"] as? String else { return nil }
-
-            let poses = (sectionData["poses"] as? [[String: Any]] ?? []).compactMap { poseData -> PoseEntry? in
-                guard let poseEntryId = poseData["id"] as? String,
-                      let poseId = poseData["poseId"] as? String else { return nil }
-                return PoseEntry(
-                    id: poseEntryId,
-                    poseId: poseId,
-                    customCues: poseData["customCues"] as? [String] ?? [],
-                    notes: poseData["notes"] as? String ?? "",
-                    duration: poseData["duration"] as? Int,
-                    customName: poseData["customName"] as? String,
-                    customSanskrit: poseData["customSanskrit"] as? String,
-                    breath: poseData["breath"] as? String ?? ""
-                )
-            }
-            return YogaSection(id: sectionId, name: sectionName, poses: poses, sectionDuration: sectionData["sectionDuration"] as? Int)
-        }
+        let sections = (data["sections"] as? [[String: Any]] ?? []).compactMap(parseSection)
 
         let createdAt: Date
         if let timestamp = data["createdAt"] as? Timestamp {
