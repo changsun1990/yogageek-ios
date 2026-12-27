@@ -42,7 +42,7 @@ const REPORT_TO = defineSecret("REPORT_TO");
 // conversion actions, since Google Ads connects each action to a file of its own
 const ADS_FEED_USER = "googleads";
 const ADS_FEED_PASSWORD = defineSecret("ADS_FEED_PASSWORD");
-const ADS_FEEDS = { "/signups.csv": signups.SIGNUP_CONVERSION, "/free-trials.csv": signups.TRIAL_CONVERSION };
+const ADS_FEEDS = { "/website-signups.csv": signups.SIGNUP_CONVERSION, "/website-free-trials.csv": signups.TRIAL_CONVERSION };
 
 // Limits that keep one call cheap; the app sends phrases in batches of this size
 const MAX_PHRASES = 20;
@@ -171,8 +171,8 @@ exports.stripeWebhook = onRequest(
 
 /**
  * The sign-ups or free months that came from Google ad clicks, as files Google Ads fetches each day on its
- * schedule (Tools > Data manager), signing in with a username and password: .../googleAdsConversions/signups.csv
- * and .../googleAdsConversions/free-trials.csv
+ * schedule (Tools > Data manager), signing in with a username and password: .../googleAdsConversions/website-signups.csv
+ * and .../googleAdsConversions/website-free-trials.csv
  */
 exports.googleAdsConversions = onRequest(
   { maxInstances: 2, memory: "256MiB", secrets: [ADS_FEED_PASSWORD] },

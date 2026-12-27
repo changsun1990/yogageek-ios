@@ -17,6 +17,11 @@ const TRIAL_CONVERSION = "Website free trial";
 const CLICK_WINDOW_DAYS = 30;
 /** Each fetch repeats this many days, so a missed day is caught up; Google Ads skips rows it already has */
 const FEED_DAYS = 30;
+/**
+ * A row that is in every file but names no conversion action, so a data connection always has a row to learn the
+ * columns from. Each connection's filter keeps only rows naming its own action.
+ */
+const EXAMPLE_ROW = "example-not-a-click,Example row (not a conversion),2026-01-01 00:00:00+00:00";
 /** Google's click IDs are letters, digits, "-" and "_" */
 const CLICK_ID = /^[\w-]{10,200}$/;
 /**
@@ -99,19 +104,21 @@ function conversions(accounts, billing, now) {
 
 /**
  * The file Google Ads fetches each day for one of its conversion actions, in its template for conversions from
- * clicks, with times in UTC
+ * clicks. Its data connections read the first line as the column names, so each time carries its own UTC offset
+ * rather than a Parameters line, and they can't learn the columns from a file with no rows, so EXAMPLE_ROW comes
+ * first.
  */
 async function conversionsCSV(conversionName, now = Date.now()) {
   // A free month can start up to a click window after the sign-up it follows
   const since = now - (FEED_DAYS + CLICK_WINDOW_DAYS) * DAY;
   const [{ recent }, billing] = await Promise.all([loadAccounts(since), loadBilling()]);
-  const utc = (time) => new Date(time).toISOString().slice(0, 19).replace("T", " ");
+  const utc = (time) => new Date(time).toISOString().slice(0, 19).replace("T", " ") + "+00:00";
   return [
-    "Parameters:TimeZone=+0000",
-    "Google Click ID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency",
+    "Google Click ID,Conversion Name,Conversion Time",
+    EXAMPLE_ROW,
     ...conversions(recent, billing, now)
       .filter((row) => row.name === conversionName)
-      .map((row) => `${row.clickId},${row.name},${utc(row.time)},,`),
+      .map((row) => `${row.clickId},${row.name},${utc(row.time)}`),
   ].join("\n") + "\n";
 }
 
