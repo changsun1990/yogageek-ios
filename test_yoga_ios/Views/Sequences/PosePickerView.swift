@@ -14,6 +14,8 @@ struct PosePickerView: View {
     let onSelect: (_ pose: Pose, _ name: String, _ sanskrit: String) -> Void
     var allowMultiSelect: Bool = false
     var onSelectMultiple: (([Pose]) -> Void)? = nil
+    /// Off for YogaGeek's templates, which use only library poses
+    var allowsCustomPoses: Bool = true
 
     @State private var searchText = ""
     @State private var selectedPoseForDetail: Pose?
@@ -31,42 +33,44 @@ struct PosePickerView: View {
         NavigationStack {
             List {
                 // Custom pose section
-                Section {
-                    if showingCustomPose {
-                        HStack(spacing: 10) {
-                            Image(systemName: "person.fill.questionmark")
-                                .font(.title3)
-                                .foregroundStyle(Color.yogaPrimary)
-                                .frame(width: 44, height: 44)
-                                .background(Color.yogaPrimary.opacity(0.1))
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                if allowsCustomPoses {
+                    Section {
+                        if showingCustomPose {
+                            HStack(spacing: 10) {
+                                Image(systemName: "person.fill.questionmark")
+                                    .font(.title3)
+                                    .foregroundStyle(Color.yogaPrimary)
+                                    .frame(width: 44, height: 44)
+                                    .background(Color.yogaPrimary.opacity(0.1))
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
 
-                            TextField("Pose name", text: $customPoseName)
-                                .font(.subheadline)
-                                .textFieldStyle(.roundedBorder)
-                                .submitLabel(.done)
-                                .onSubmit {
+                                TextField("Pose name", text: $customPoseName)
+                                    .font(.subheadline)
+                                    .textFieldStyle(.roundedBorder)
+                                    .submitLabel(.done)
+                                    .onSubmit {
+                                        addCustomPose()
+                                    }
+
+                                Button {
                                     addCustomPose()
+                                } label: {
+                                    Image(systemName: "plus.circle.fill")
+                                        .font(.title2)
+                                        .foregroundStyle(Color.yogaPrimary)
                                 }
-
+                                .buttonStyle(.plain)
+                                .disabled(customPoseName.trimmingCharacters(in: .whitespaces).isEmpty)
+                            }
+                        } else {
                             Button {
-                                addCustomPose()
+                                withAnimation {
+                                    showingCustomPose = true
+                                }
                             } label: {
-                                Image(systemName: "plus.circle.fill")
-                                    .font(.title2)
+                                Label("Create Custom Pose", systemImage: "plus.square.dashed")
                                     .foregroundStyle(Color.yogaPrimary)
                             }
-                            .buttonStyle(.plain)
-                            .disabled(customPoseName.trimmingCharacters(in: .whitespaces).isEmpty)
-                        }
-                    } else {
-                        Button {
-                            withAnimation {
-                                showingCustomPose = true
-                            }
-                        } label: {
-                            Label("Create Custom Pose", systemImage: "plus.square.dashed")
-                                .foregroundStyle(Color.yogaPrimary)
                         }
                     }
                 }

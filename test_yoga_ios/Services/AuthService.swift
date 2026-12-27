@@ -66,6 +66,18 @@ class AuthService {
         currentUser?.uid
     }
 
+    /// Whether the account is one of YogaGeek's admins, marked by template_admins.py. Asks Firebase for a fresh
+    /// token so a newly added admin doesn't have to sign out first; offline, the saved token answers.
+    func isAdmin(_ user: User) async -> Bool {
+        let token: AuthTokenResult?
+        if let fresh = try? await user.getIDTokenResult(forcingRefresh: true) {
+            token = fresh
+        } else {
+            token = try? await user.getIDTokenResult()
+        }
+        return token?.claims["admin"] as? Bool == true
+    }
+
     // MARK: - Sign Up
 
     func signUp(email: String, password: String) async throws -> User {

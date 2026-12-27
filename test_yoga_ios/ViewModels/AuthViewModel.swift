@@ -32,6 +32,8 @@ class AuthViewModel {
             Task { @MainActor in
                 // A Premium subscription bought on the website belongs to the account
                 SubscriptionService.shared.followWebSubscription(userId: user?.uid)
+                // YogaGeek's admins can change the templates
+                Task { await TemplateLibrary.shared.checkAdmin(user) }
                 guard let self, !self.isCreatingAccount else { return }
                 self.currentUser = user
                 self.isSignedIn = user != nil
