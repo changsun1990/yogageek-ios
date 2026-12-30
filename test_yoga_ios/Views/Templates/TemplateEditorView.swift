@@ -23,6 +23,8 @@ struct TemplateEditorView: View {
     /// The section poses are being added to
     @State private var addingToSection: String?
     @State private var selectedPoseForDetail: Pose?
+    /// The pose being dragged, which can go to any section
+    @State private var draggingPoseId: String?
     @State private var isSaving = false
     @State private var errorMessage: String?
     @State private var confirmingDelete = false
@@ -39,6 +41,7 @@ struct TemplateEditorView: View {
         var minutes: Int
         var level: String
         var sections: [YogaSection]
+        var published: Bool
     }
 
     init(template: SequenceTemplate?, poses: [Pose], onDelete: @escaping () -> Void = {}) {
@@ -53,8 +56,10 @@ struct TemplateEditorView: View {
             minutes: template?.minutes ?? 10,
             level: template?.level ?? "All levels",
             sections: template?.sections.map { section in
-                YogaSection(name: section.name, poses: section.poses, sectionDuration: section.sectionDuration, repetitions: section.repetitions)
-            } ?? [YogaSection(name: "Warm Up")]
+                YogaSection(name: section.name, poses: section.poses, sectionDuration: section.sectionDuration, repetitions: section.repetitions,
+                            switchSides: section.switchSides)
+            } ?? [YogaSection(name: "Warm Up")],
+            published: template?.published ?? false
         )
         original = draft
         _draft = State(initialValue: draft)
@@ -187,13 +192,19 @@ struct TemplateEditorView: View {
                     .labelsHidden()
                 }
                 .padding(.vertical, 6)
+
+                Divider()
+
+                Toggle("Published", isOn: $draft.published)
+                    .tint(Color.yogaPrimary)
+                    .padding(.vertical, 6)
             }
             .padding(.horizontal)
             .padding(.vertical, 4)
             .background(Color.yogaCardBackground)
             .clipShape(RoundedRectangle(cornerRadius: 12))
 
-            Text("The Templates tab groups templates by goal, and its length filter shows 5, 10 and 15 minutes. Sections without a time of their own share the length by their number of poses.")
+            Text("Until it's published, only YogaGeek's admins see it. The Templates tab groups templates by goal, shortest first, and its length filter shows 5, 10 and 15 minutes. Sections without a time of their own share the length by their number of poses.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 4)
@@ -231,7 +242,18 @@ struct TemplateEditorView: View {
                         onAddPose: { addingToSection = id },
                         onPoseTap: { selectedPoseForDetail = $0 },
                         onMoveUp: index > 0 ? { moveSection(id, by: -1) } : nil,
-                        onMoveDown: index < draft.sections.count - 1 ? { moveSection(id, by: 1) } : nil
+                        onMoveDown: index < draft.sections.count - 1 ? { moveSection(id, by: 1) } : nil,
+                        otherSections: draft.sections.filter { $0.id != id },
+                        onCopyPoses: { entries, target in
+                            draft.sections.copyPoses(entries, to: target)
+                        },
+                        onMovePoses: { entries, target in
+                            draft.sections.movePoses(entries, from: id, to: target)
+                        },
+                        draggingPoseId: $draggingPoseId,
+                        onDropPose: { poseId, target in
+                            draft.sections.movePose(poseId, onto: target, in: id)
+                        }
                     )
 
                     if let note = sectionNote(section, seconds: seconds[index]) {
@@ -275,7 +297,7 @@ struct TemplateEditorView: View {
 
     private func addPose(_ pose: Pose, name: String? = nil, sanskrit: String? = nil) {
         guard let index = draft.sections.firstIndex(where: { $0.id == addingToSection }) else { return }
-        var entry = PoseEntry(poseId: pose.id)
+        var entry = PoseEntry(adding: pose)
         // Names changed in the pose picker apply to this template only
         if let name { entry.setName(name, for: pose) }
         if let sanskrit { entry.setSanskrit(sanskrit, for: pose) }
@@ -345,10 +367,12 @@ struct TemplateEditorView: View {
                     seconds: seconds[index],
                     poses: section.poses,
                     sectionDuration: section.sectionDuration,
-                    repetitions: section.repetitions
+                    repetitions: section.repetitions,
+                    switchSides: section.switchSides
                 )
             },
-            order: template?.order ?? library.nextOrder
+            order: template?.order ?? library.nextOrder,
+            published: current.published
         )
 
         isSaving = true

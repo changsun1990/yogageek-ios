@@ -358,14 +358,17 @@ struct PracticeView: View {
                 .transition(.opacity)
                 .animation(.easeInOut(duration: 0.25), value: viewModel.currentIndex)
 
-            // Which round, and which time in a row, as on the website
-            if let step = viewModel.currentStep, step.rounds > 1 || step.reps > 1 {
+            // Which round, which time in a row, and which side, as on the website
+            if let step = viewModel.currentStep, step.rounds > 1 || step.reps > 1 || step.side != nil {
                 HStack(spacing: 6) {
                     if step.rounds > 1 {
                         repeatBadge("Round \(step.round) of \(step.rounds)", systemImage: "repeat")
                     }
                     if step.reps > 1 {
                         repeatBadge("\(step.rep) of \(step.reps) times", systemImage: nil)
+                    }
+                    if let side = step.side {
+                        sideBadge(side)
                     }
                 }
                 .padding(.top, 2)
@@ -382,6 +385,21 @@ struct PracticeView: View {
                     .padding(.top, 6)
             }
         }
+    }
+
+    /// The photo isn't flipped for a side: flipping only turns which way the person faces
+    private func sideBadge(_ side: BodySide) -> some View {
+        HStack(spacing: 5) {
+            Circle()
+                .fill(side.color)
+                .frame(width: 7, height: 7)
+            Text("\(side.name) side")
+        }
+        .font(.caption.weight(.bold))
+        .foregroundStyle(.primary)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .background(side.color.opacity(0.14), in: Capsule())
     }
 
     private func repeatBadge(_ text: String, systemImage: String?) -> some View {
@@ -402,14 +420,13 @@ struct PracticeView: View {
         viewModel.currentPoseEntry?.displayName(for: viewModel.currentPose) ?? ""
     }
 
+    /// The first cues, for the side being worked
     private var activeCues: AttributedString {
-        if let entry = viewModel.currentPoseEntry, !entry.customCues.isEmpty {
-            return CueMarkdown.attributedString(from: Array(entry.customCues.prefix(2)), separator: " ")
-        }
-        if let pose = viewModel.currentPose, !pose.sampleCues.isEmpty {
-            return AttributedString(pose.sampleCues.prefix(2).joined(separator: " "))
-        }
-        return AttributedString()
+        guard let step = viewModel.currentStep else { return AttributedString() }
+        let cues = Array(step.poseEntry.cues(for: step.pose, on: step.side).prefix(2))
+        return step.poseEntry.customCues.isEmpty
+            ? AttributedString(cues.joined(separator: " "))
+            : CueMarkdown.attributedString(from: cues, separator: " ")
     }
 
     // MARK: - Controls

@@ -173,7 +173,7 @@ struct AddToSequenceView: View {
         let sequenceName = sequence.name.isEmpty ? "Untitled" : sequence.name
         let sectionName = sequence.sections[sectionIndex].name
 
-        let poseEntry = PoseEntry(poseId: pose.id)
+        let poseEntry = PoseEntry(adding: pose)
         sequence.sections[sectionIndex].poses.append(poseEntry)
         viewModel.updateSequence(sequence)
 

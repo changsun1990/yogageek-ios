@@ -106,6 +106,32 @@ struct PosePhoto: View {
     }
 }
 
+/// A pose's photo in a sequence's or template's list of poses, the same size while editing as when looking at it,
+/// and about as wide as on Explore's cards
+struct SequencePosePhoto: View {
+    static let size = CGSize(width: 140, height: 79)
+
+    let pose: Pose?
+    var mirrored = false
+
+    var body: some View {
+        Group {
+            if let pose, !pose.imageURL.isEmpty {
+                PosePhoto(imageURL: pose.imageURL)
+                    .scaleEffect(x: mirrored ? -1 : 1)
+            } else {
+                Image(systemName: "figure.yoga")
+                    .font(.title2)
+                    .foregroundStyle(Color.yogaPrimary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.yogaPrimary.opacity(0.1))
+            }
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+}
+
 #Preview {
     VStack(spacing: 20) {
         PoseImageView(imageURL: "figure.yoga", size: 100)

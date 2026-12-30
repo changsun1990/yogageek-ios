@@ -39,13 +39,19 @@ def times(item):
     return item.get('repetitions') or 1 if isinstance(item, dict) else 1
 
 
+def passes(pose):
+    """How many times practice goes through a pose: its repeats, on each side when it works both"""
+    both = isinstance(pose, dict) and pose.get('side') in ('right-left', 'left-right')
+    return times(pose) * (2 if both else 1)
+
+
 def section_time(s):
     """A section's own time, or its poses' durations, over all its rounds; None when it has neither"""
     entries = [p for p in s['poses'] if isinstance(p, dict)]
     if s.get('sectionDuration') is not None:
         return s['sectionDuration'] * times(s)
     if any(p.get('duration') is not None for p in entries):
-        return sum((p.get('duration') or 0) * times(p) for p in entries) * times(s)
+        return sum((p.get('duration') or 0) * passes(p) for p in entries) * times(s)
     return None
 
 
@@ -63,7 +69,7 @@ def section_seconds(sections, minutes):
     timed = [section_time(s) for s in sections]
     untimed = [i for i, t in enumerate(timed) if t is None]
     left = max(0, minutes * 60 - sum(t for t in timed if t is not None))
-    shares = share([sum(times(p) for p in sections[i]['poses']) * times(sections[i]) for i in untimed], left)
+    shares = share([sum(passes(p) for p in sections[i]['poses']) * times(sections[i]) for i in untimed], left)
     seconds = [t or 0 for t in timed]
     for i, sec in zip(untimed, shares):
         seconds[i] = sec
@@ -75,7 +81,7 @@ def section_data(s, seconds=None):
     data = {'name': s.get('name', ''), 'poses': s.get('poses', [])}
     if seconds is not None:
         data = {'name': data['name'], 'seconds': seconds, 'poses': data['poses']}
-    for key in ('sectionDuration', 'repetitions'):
+    for key in ('sectionDuration', 'repetitions', 'switchSides'):
         if s.get(key) is not None:
             data[key] = s[key]
     return data
@@ -84,8 +90,8 @@ def section_data(s, seconds=None):
 def content(t):
     """A template's name, details and poses, without section times or bookkeeping, to compare the JSON with Firestore"""
     return (t.get('name'), t.get('description', ''), t.get('goal', ''), t.get('minutes'), t.get('level', ''),
-            [(s.get('name', ''), list(s.get('poses', [])), s.get('sectionDuration'), s.get('repetitions'))
-             for s in t.get('sections', [])])
+            [(s.get('name', ''), list(s.get('poses', [])), s.get('sectionDuration'), s.get('repetitions'),
+              s.get('switchSides', False)) for s in t.get('sections', [])])
 
 
 def export(db):
@@ -151,6 +157,8 @@ def main():
             'minutes': t['minutes'],
             'level': t['level'],
             'order': order,
+            # Shown to everyone or still in review, as an admin left it in the app
+            'published': bool(current and current.get('published')),
             'sections': [section_data(s, sec) for s, sec in zip(t['sections'], seconds)],
             'updatedAt': firestore.SERVER_TIMESTAMP,
         })

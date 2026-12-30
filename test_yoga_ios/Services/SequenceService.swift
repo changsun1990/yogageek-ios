@@ -328,7 +328,8 @@ class SequenceService {
             name: name,
             poses: (data["poses"] as? [[String: Any]] ?? []).compactMap(parsePoseEntry),
             sectionDuration: data["sectionDuration"] as? Int,
-            repetitions: PoseEntry.repetitions(data["repetitions"] as? Int)
+            repetitions: PoseEntry.repetitions(data["repetitions"] as? Int),
+            switchSides: data["switchSides"] as? Bool == true
         )
     }
 
@@ -345,7 +346,8 @@ class SequenceService {
             customSanskrit: data["customSanskrit"] as? String,
             breath: data["breath"] as? String ?? "",
             repetitions: PoseEntry.repetitions(data["repetitions"] as? Int),
-            mirrored: data["mirrored"] as? Bool == true
+            mirrored: data["mirrored"] as? Bool == true,
+            side: (data["side"] as? String).flatMap(EntrySide.init(rawValue:))
         )
     }
 
@@ -362,6 +364,9 @@ class SequenceService {
         }
         if let repetitions = section.repetitions {
             data["repetitions"] = repetitions
+        }
+        if section.switchSides {
+            data["switchSides"] = true
         }
         return data
     }
@@ -388,6 +393,9 @@ class SequenceService {
         }
         if pose.mirrored {
             data["mirrored"] = true
+        }
+        if let side = pose.side {
+            data["side"] = side.rawValue
         }
         return data
     }

@@ -90,7 +90,8 @@ class PoseService {
                 variations: variations,
                 imageURL: imageURL,
                 categories: categories,
-                difficulty: difficulty
+                difficulty: difficulty,
+                oneSided: data["oneSided"] as? Bool == true
             )
         }
 

@@ -38,8 +38,8 @@ enum TimingMode {
     case flow         // no timer, poses scroll slowly
 }
 
-/// One pose, once. A pose repeated several times, and each round of a repeated section, are steps of their own,
-/// as on the website
+/// One pose, once. A pose repeated several times, each side of a one-sided pose, and each round of a repeated
+/// section are steps of their own, as on the website
 struct PracticeStep {
     let sectionIndex: Int
     let sectionName: String
@@ -51,6 +51,8 @@ struct PracticeStep {
     /// Which time in a row for the pose, from 1, of how many
     let rep: Int
     let reps: Int
+    /// For a one-sided pose, the side this step works
+    let side: BodySide?
 }
 
 @Observable
@@ -291,11 +293,16 @@ class PracticeViewModel {
             for round in 1...section.rounds {
                 for poseEntry in section.poses {
                     let pose = poses.first { $0.id == poseEntry.poseId }
-                    for rep in 1...poseEntry.reps {
-                        flattenedPoses.append(PracticeStep(
-                            sectionIndex: sectionIndex, sectionName: section.name, poseEntry: poseEntry, pose: pose,
-                            round: round, rounds: section.rounds, rep: rep, reps: poseEntry.reps
-                        ))
+                    // Each side in turn, all its times in a row
+                    let sides: [BodySide?] = poseEntry.sides(round: round, switchSides: section.rounds > 1 && section.switchSides,
+                                                             oneSided: pose?.oneSided == true) ?? [nil]
+                    for side in sides {
+                        for rep in 1...poseEntry.reps {
+                            flattenedPoses.append(PracticeStep(
+                                sectionIndex: sectionIndex, sectionName: section.name, poseEntry: poseEntry, pose: pose,
+                                round: round, rounds: section.rounds, rep: rep, reps: poseEntry.reps, side: side
+                            ))
+                        }
                     }
                 }
             }
@@ -508,6 +515,9 @@ class PracticeViewModel {
             phrases.append("Round \(step.round) of \(step.rounds)")
         }
         phrases.append(spokenName(at: index))
+        if let side = step.side {
+            phrases.append("\(side.name) side")
+        }
         if step.reps > 1 {
             phrases.append("\(step.reps) times")
         }
@@ -535,14 +545,15 @@ class PracticeViewModel {
         await SpeechClipService.shared.prefetch(upcomingPhrases)
     }
 
-    /// The user's cues for a pose, or the library cues when they haven't written any, as plain text
+    /// The user's cues for a pose, or the library cues when they haven't written any, for the step's side, as plain text
     private func cuesForSpeech(at index: Int) -> [String] {
         guard index < flattenedPoses.count else { return [] }
-        let entry = flattenedPoses[index].poseEntry, pose = flattenedPoses[index].pose
-        let cues = entry.customCues.isEmpty
-            ? pose?.sampleCues ?? []
-            : entry.customCues.map { String(CueMarkdown.attributedString(from: [$0], separator: "").characters) }
-        return cues
+        let step = flattenedPoses[index]
+        let cues = step.poseEntry.cues(for: step.pose, on: step.side)
+        let plain = step.poseEntry.customCues.isEmpty
+            ? cues
+            : cues.map { String(CueMarkdown.attributedString(from: [$0], separator: "").characters) }
+        return plain
             .map { cue in
                 // Bullets are for the eye, not the voice
                 let trimmed = cue.trimmingCharacters(in: .whitespaces)

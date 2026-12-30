@@ -22,6 +22,8 @@ struct Pose: Identifiable, Codable, Hashable {
     let imageURL: String
     let categories: [String]
     let difficulty: PoseDifficulty
+    /// Done one side at a time, like Warrior II, so a sequence can do it on both sides
+    var oneSided = false
 
     var categoriesDisplayName: String {
         categories.joined(separator: ", ")
@@ -34,6 +36,11 @@ struct Pose: Identifiable, Codable, Hashable {
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
             .map { $0 == $0.lowercased() ? $0.capitalized : $0 }
+    }
+
+    /// The sample cues for a side: they're all written for the right, so they're switched for the left
+    func sampleCues(on side: BodySide) -> [String] {
+        side == .right ? sampleCues : sampleCues.map(BodySide.swapped)
     }
 }
 

@@ -101,7 +101,7 @@ struct WelcomeView: View {
             .yogaScreenBackground()
             .toolbarVisibility(.hidden, for: .navigationBar)
             .navigationDestination(for: Pose.self) { pose in
-                PoseDetailView(pose: pose, poses: poseViewModel.poses, sequenceViewModel: sequenceViewModel)
+                PoseDetailView(pose: pose, poses: poseViewModel.poses, sequenceViewModel: sequenceViewModel, onShowMySequences: { selectedTab = .mySequences })
             }
         }
     }

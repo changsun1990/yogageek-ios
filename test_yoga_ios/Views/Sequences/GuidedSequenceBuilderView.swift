@@ -742,7 +742,7 @@ struct GuidedSequenceBuilderView: View {
 
         // If peak poses were selected, add them to the chosen section
         if startingPointChoice == .peakPoses, let targetIndex = peakPoseTargetSectionIndex {
-            let peakPoseEntries = selectedPoses.map { PoseEntry(poseId: $0) }
+            let peakPoseEntries = selectedPoses.map { id in poses.first { $0.id == id }.map(PoseEntry.init(adding:)) ?? PoseEntry(poseId: id) }
             sections[targetIndex].poses = peakPoseEntries
         }
 
@@ -769,7 +769,7 @@ struct GuidedSequenceBuilderView: View {
 
     private func addPoseToCurrentSection(_ pose: Pose) {
         guard currentSectionIndex < sequence.sections.count else { return }
-        let poseEntry = PoseEntry(poseId: pose.id)
+        let poseEntry = PoseEntry(adding: pose)
         withAnimation {
             sequence.sections[currentSectionIndex].poses.append(poseEntry)
         }
@@ -782,7 +782,7 @@ struct GuidedSequenceBuilderView: View {
         }
 
         if let autoIndex = bestSectionIndex(for: pose), autoIndex < sequence.sections.count {
-            let poseEntry = PoseEntry(poseId: pose.id)
+            let poseEntry = PoseEntry(adding: pose)
             withAnimation {
                 sequence.sections[autoIndex].poses.append(poseEntry)
             }

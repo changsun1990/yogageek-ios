@@ -25,8 +25,57 @@ struct PosePickerView: View {
     @State private var customPoseName = ""
     @State private var selectedPoseIds: Set<String> = []
 
-    private var filteredPoses: [Pose] {
-        PoseSearch.results(for: searchText, in: poses)
+    private var searchResults: PoseFinder.Results {
+        PoseFinder.search(searchText, in: poses)
+    }
+
+    /// A library pose to pick, ticked while choosing several, or added with its button
+    @ViewBuilder
+    private func poseRow(_ pose: Pose) -> some View {
+        if allowMultiSelect {
+            Button {
+                toggleMultiSelect(pose.id)
+            } label: {
+                HStack(spacing: 12) {
+                    Button {
+                        selectedPoseForDetail = pose
+                    } label: {
+                        HStack(spacing: 12) {
+                            PoseImageView(imageURL: pose.imageURL, size: 44, cornerRadius: 8)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(pose.nameEnglish)
+                                    .font(.subheadline)
+                                    .fontWeight(.medium)
+                                    .foregroundStyle(.primary)
+
+                                Text(pose.nameSanskrit)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            Spacer()
+                        }
+                    }
+                    .buttonStyle(.plain)
+
+                    Image(systemName: selectedPoseIds.contains(pose.id) ? "checkmark.circle.fill" : "circle")
+                        .font(.title2)
+                        .foregroundStyle(selectedPoseIds.contains(pose.id) ? Color.yogaPrimary : .secondary)
+                }
+            }
+            .buttonStyle(.plain)
+        } else {
+            PosePickerRow(
+                pose: pose,
+                onTap: {
+                    selectedPoseForDetail = pose
+                },
+                onAdd: {
+                    addPose(pose)
+                }
+            )
+        }
     }
 
     var body: some View {
@@ -75,52 +124,22 @@ struct PosePickerView: View {
                     }
                 }
 
-                // Pose library
+                // Pose library: by name, and for what the search asks for ("core", "warm-up"), whichever fits better first
+                let results = searchResults
                 Section {
-                    ForEach(filteredPoses) { pose in
-                        if allowMultiSelect {
-                            Button {
-                                toggleMultiSelect(pose.id)
-                            } label: {
-                                HStack(spacing: 12) {
-                                    Button {
-                                        selectedPoseForDetail = pose
-                                    } label: {
-                                        HStack(spacing: 12) {
-                                            PoseImageView(imageURL: pose.imageURL, size: 44, cornerRadius: 8)
-
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                Text(pose.nameEnglish)
-                                                    .font(.subheadline)
-                                                    .fontWeight(.medium)
-                                                    .foregroundStyle(.primary)
-
-                                                Text(pose.nameSanskrit)
-                                                    .font(.caption)
-                                                    .foregroundStyle(.secondary)
-                                            }
-
-                                            Spacer()
-                                        }
-                                    }
-                                    .buttonStyle(.plain)
-
-                                    Image(systemName: selectedPoseIds.contains(pose.id) ? "checkmark.circle.fill" : "circle")
-                                        .font(.title2)
-                                        .foregroundStyle(selectedPoseIds.contains(pose.id) ? Color.yogaPrimary : .secondary)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        } else {
-                            PosePickerRow(
-                                pose: pose,
-                                onTap: {
-                                    selectedPoseForDetail = pose
-                                },
-                                onAdd: {
-                                    addPose(pose)
-                                }
-                            )
+                    ForEach(results.foundFirst ? results.found : results.byName) { pose in
+                        poseRow(pose)
+                    }
+                } header: {
+                    if results.foundFirst {
+                        Text("Poses for \(results.meaning.joined(separator: " · "))")
+                    }
+                }
+                let more = results.foundFirst ? results.byName : results.found
+                if !more.isEmpty {
+                    Section(results.foundFirst ? "By name" : "More for \(results.meaning.joined(separator: " · "))") {
+                        ForEach(more) { pose in
+                            poseRow(pose)
                         }
                     }
                 }
@@ -128,6 +147,7 @@ struct PosePickerView: View {
             .navigationTitle(allowMultiSelect ? "Select Poses" : "Add Pose")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, prompt: "Search poses")
+            .logsSearch(searchText, screen: "add_pose") { searchResults }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(allowMultiSelect ? "Cancel" : "Done") {
@@ -312,9 +332,10 @@ struct PoseDetailSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    // Hero section
+                    // Hero section, the photo as large as on the pose's page in Explore
                     VStack(spacing: 16) {
-                        PoseImageView(imageURL: pose.imageURL, size: 150, cornerRadius: 16)
+                        PoseImageView(imageURL: pose.imageURL, size: nil, maxSize: 300, cornerRadius: 16)
+                            .frame(maxWidth: .infinity)
 
                         VStack(spacing: 4) {
                             Text(pose.nameEnglish)

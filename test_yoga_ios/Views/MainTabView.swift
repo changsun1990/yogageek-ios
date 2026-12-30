@@ -11,6 +11,7 @@ import FirebaseAuth
 enum AppTab: String, CaseIterable {
     case home = "Home"
     case explore = "Explore"
+    case templates = "Templates"
     case mySequences = "My Sequences"
     case community = "Community"
     case profile = "Profile"
@@ -34,8 +35,8 @@ struct MainTabView: View {
     private var isGuest: Bool { authViewModel?.currentUser == nil }
 
     var body: some View {
-        // YogaTabBar switches between the tabs here rather than a system tab view, so it can have its own look.
-        // Like a tab view, each tab is made the first time it's opened and kept from then on.
+        // YogaTabBar switches between the tabs here rather than in a system tab view, which would fold the sixth
+        // tab into a More list. Like a tab view, each tab is made the first time it's opened and kept from then on.
         ZStack {
             ForEach(AppTab.allCases, id: \.self) { tab in
                 if tab == selectedTab || openedTabs.contains(tab) {
@@ -79,7 +80,14 @@ struct MainTabView: View {
     private func content(for tab: AppTab) -> some View {
         switch tab {
         case .home: homeTab
-        case .explore: ExploreView(poseViewModel: poseViewModel, sequenceViewModel: sequenceViewModel)
+        case .explore: ExploreView(poseViewModel: poseViewModel, sequenceViewModel: sequenceViewModel, onShowMySequences: { selectedTab = .mySequences })
+        case .templates:
+            TemplatesView(
+                poses: poseViewModel.poses,
+                sequenceViewModel: sequenceViewModel,
+                communityViewModel: communityViewModel,
+                onShowMySequences: { selectedTab = .mySequences }
+            )
         case .mySequences: sequencesTab
         case .community: communityTab
         case .profile: profileTab

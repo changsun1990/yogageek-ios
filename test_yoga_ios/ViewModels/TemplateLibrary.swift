@@ -13,7 +13,8 @@ import FirebaseAuth
 class TemplateLibrary {
     static let shared = TemplateLibrary()
 
-    private(set) var templates: [SequenceTemplate] = []
+    /// Every template, published or not
+    private var all: [SequenceTemplate] = []
     private(set) var hasLoaded = false
     private(set) var loadFailed = false
     /// Whether the account signed in can change templates: shows Edit and New Template
@@ -22,6 +23,19 @@ class TemplateLibrary {
     private var userId: String?
 
     private let templateService = TemplateService()
+
+    /// The templates this account sees: the published ones, and for admins the ones still in review too. A goal's
+    /// templates come together where its first one does, shortest first
+    var templates: [SequenceTemplate] {
+        let shown = all.filter { $0.published || canEdit }
+        var first: [String: Int] = [:]
+        for template in shown {
+            first[template.goal] = min(first[template.goal] ?? template.order, template.order)
+        }
+        return shown.sorted {
+            (first[$0.goal] ?? 0, $0.goal, $0.minutes, $0.order, $0.id) < (first[$1.goal] ?? 0, $1.goal, $1.minutes, $1.order, $1.id)
+        }
+    }
 
     /// Each goal once, in the order its first template comes
     var goals: [String] {
@@ -35,11 +49,11 @@ class TemplateLibrary {
         isLoading = true
         defer { isLoading = false }
         do {
-            templates = try await templateService.fetchTemplates()
+            all = try await templateService.fetchTemplates()
             loadFailed = false
         } catch {
             print("[TemplateLibrary] Loading templates failed: \(error)")
-            loadFailed = templates.isEmpty
+            loadFailed = all.isEmpty
         }
         hasLoaded = true
     }
@@ -64,7 +78,7 @@ class TemplateLibrary {
     func newId(for name: String) -> String {
         let words = name.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
         let base = words.isEmpty ? "template" : words.joined(separator: "-")
-        let taken = Set(templates.map(\.id))
+        let taken = Set(all.map(\.id))
         var id = base, number = 2
         while taken.contains(id) {
             id = "\(base)-\(number)"
@@ -74,16 +88,16 @@ class TemplateLibrary {
     }
 
     /// Where a new template goes: after all the others
-    var nextOrder: Int { (templates.map(\.order).max() ?? -1) + 1 }
+    var nextOrder: Int { (all.map(\.order).max() ?? -1) + 1 }
 
     /// Saves a new or changed template for everyone, and shows it here at once
     func save(_ template: SequenceTemplate) async throws {
         guard let userId else { throw TemplateLibraryError.notSignedIn }
         try await templateService.save(template, userId: userId)
-        if let index = templates.firstIndex(where: { $0.id == template.id }) {
-            templates[index] = template
+        if let index = all.firstIndex(where: { $0.id == template.id }) {
+            all[index] = template
         } else {
-            templates.append(template)
+            all.append(template)
         }
     }
 
@@ -91,7 +105,7 @@ class TemplateLibrary {
     func delete(_ template: SequenceTemplate) async throws {
         guard let userId else { throw TemplateLibraryError.notSignedIn }
         try await templateService.delete(template, userId: userId)
-        templates.removeAll { $0.id == template.id }
+        all.removeAll { $0.id == template.id }
     }
 }
 

@@ -12,8 +12,10 @@ struct PoseDetailView: View {
     let pose: Pose
     let poses: [Pose]
     var sequenceViewModel: SequenceViewModel
+    var onShowMySequences: () -> Void = {}
 
     @Environment(\.account) private var account
+    @State private var library = TemplateLibrary.shared
     @State private var showingAddToSequence = false
     @State private var premiumAction: PremiumAction?
     @State private var showingConfirmation = false
@@ -86,6 +88,19 @@ struct PoseDetailView: View {
                             .background(Color.yogaPrimary)
                             .foregroundStyle(.white)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+
+                    // A sequence made with the pose, when a template has it
+                    if SearchSequence.make(with: pose, templates: library.templates) != nil {
+                        NavigationLink {
+                            SearchSequenceView(pose: pose, poses: poses, sequenceViewModel: sequenceViewModel, onShowMySequences: onShowMySequences)
+                        } label: {
+                            MakeSequenceCard(
+                                title: "Make a sequence with \(pose.nameEnglish)",
+                                subtitle: "From YogaGeek's templates that have it, a whole section at a time"
+                            )
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
                 .padding(.horizontal)
@@ -249,6 +264,9 @@ struct PoseDetailView: View {
         .animation(.easeInOut, value: showingConfirmation)
         .fullScreenCover(isPresented: $showingFullscreenImage) {
             FullscreenImageView(imageURL: pose.imageURL, poseName: pose.nameEnglish)
+        }
+        .task {
+            await library.load()
         }
         .onDisappear {
             if pronunciationTask != nil {

@@ -33,7 +33,8 @@ class TemplateService {
                     seconds: section["seconds"] as? Int ?? 0,
                     poses: poses,
                     sectionDuration: section["sectionDuration"] as? Int,
-                    repetitions: PoseEntry.repetitions(section["repetitions"] as? Int)
+                    repetitions: PoseEntry.repetitions(section["repetitions"] as? Int),
+                    switchSides: section["switchSides"] as? Bool == true
                 )
             }
             guard !sections.isEmpty else { return nil }
@@ -46,7 +47,8 @@ class TemplateService {
                 minutes: data["minutes"] as? Int ?? 0,
                 level: data["level"] as? String ?? "",
                 sections: sections,
-                order: data["order"] as? Int ?? 0
+                order: data["order"] as? Int ?? 0,
+                published: data["published"] as? Bool == true
             )
         }
     }
@@ -60,6 +62,7 @@ class TemplateService {
             "minutes": template.minutes,
             "level": template.level,
             "order": template.order,
+            "published": template.published,
             "sections": template.sections.map { section in
                 var data: [String: Any] = [
                     "name": section.name,
@@ -71,6 +74,9 @@ class TemplateService {
                 }
                 if let repetitions = section.repetitions {
                     data["repetitions"] = repetitions
+                }
+                if section.switchSides {
+                    data["switchSides"] = true
                 }
                 return data
             },

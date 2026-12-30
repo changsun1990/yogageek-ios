@@ -6,7 +6,7 @@
 import SwiftUI
 
 extension AppTab {
-    /// The tab's name in the tab bar, shortened to fit, as on the website
+    /// The tab's name in the tab bar, shortened to fit six across, as on the website
     var shortName: String {
         self == .mySequences ? "Sequences" : rawValue
     }
@@ -16,6 +16,7 @@ extension AppTab {
         switch self {
         case .home: "house"
         case .explore: "figure.yoga"
+        case .templates: "square.grid.2x2"
         case .mySequences: "rectangle.stack"
         case .community: "person.2"
         case .profile: "person.crop.circle"

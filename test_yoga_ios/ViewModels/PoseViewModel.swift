@@ -19,8 +19,9 @@ class PoseViewModel {
 
     private let poseService = PoseService()
 
-    var filteredPoses: [Pose] {
-        var result = PoseSearch.results(for: searchText, in: poses)
+    /// The poses in the chosen category and level, by name and for what the search asks for ("easy core")
+    var searchResults: PoseFinder.Results {
+        var result = poses
 
         if let category = selectedCategory {
             result = result.filter { $0.categories.contains(category.rawValue) }
@@ -30,7 +31,7 @@ class PoseViewModel {
             result = result.filter { $0.difficulty == difficulty }
         }
 
-        return result
+        return PoseFinder.search(searchText, in: result)
     }
 
     init() {

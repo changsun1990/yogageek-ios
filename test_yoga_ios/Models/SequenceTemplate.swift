@@ -17,8 +17,11 @@ struct SequenceTemplate: Identifiable, Hashable {
     let minutes: Int
     let level: String
     let sections: [Section]
-    /// Where it comes in the Templates tab
+    /// Where its goal comes in the Templates tab, at its first template's place; within a goal, shorter templates come
+    /// first, and this breaks ties
     var order = 0
+    /// Shown to everyone once an admin has reviewed it; until then only admins see it
+    var published = false
 
     struct Section: Hashable {
         let name: String
@@ -30,6 +33,8 @@ struct SequenceTemplate: Identifiable, Hashable {
         var sectionDuration: Int?
         /// Rounds of the poses, 2 or more
         var repetitions: Int?
+        /// Each round after the first works the other side of the one-sided poses
+        var switchSides = false
 
         var poseIds: [String] { poses.map(\.poseId) }
         var rounds: Int { repetitions ?? 1 }
@@ -67,7 +72,7 @@ struct SequenceTemplate: Identifiable, Hashable {
         let untimed = sections.indices.filter { timed[$0] == nil }
         let left = max(0, minutes * 60 - timed.compactMap(\.self).reduce(0, +))
         let shares = sectionSeconds(
-            poseCounts: untimed.map { sections[$0].poses.reduce(0) { $0 + $1.reps } * sections[$0].rounds },
+            poseCounts: untimed.map { sections[$0].poses.reduce(0) { $0 + $1.timesThrough } * sections[$0].rounds },
             total: left
         )
         var seconds = timed.map { $0 ?? 0 }
@@ -89,7 +94,8 @@ struct SequenceTemplate: Identifiable, Hashable {
                     // A section without a time of its own practices for its share of the minutes, each round alike
                     sectionDuration: section.sectionDuration
                         ?? (section.isTimed || section.seconds == 0 ? nil : section.seconds / section.rounds),
-                    repetitions: section.repetitions
+                    repetitions: section.repetitions,
+                    switchSides: section.switchSides
                 )
             },
             group: group,

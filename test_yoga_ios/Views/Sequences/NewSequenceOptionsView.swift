@@ -25,11 +25,16 @@ struct NewSequenceOptionsView: View {
 
     @State private var selectedOption: SequenceCreationOption?
     @State private var shouldDismissAfterSave = false
+    @State private var library = TemplateLibrary.shared
 
     private var templateDescription: String {
-        viewModel.templates.isEmpty
-            ? "Save a sequence as a template in My Sequences to start new ones from it"
-            : "Start from one of your saved templates"
+        if !viewModel.templates.isEmpty {
+            return "Start from one of your saved templates or one of YogaGeek's"
+        }
+        if !library.templates.isEmpty {
+            return "Start from one of YogaGeek's ready-made sequences"
+        }
+        return "Save a sequence as a template in My Sequences to start new ones from it"
     }
 
     var body: some View {
@@ -76,7 +81,7 @@ struct NewSequenceOptionsView: View {
                         OptionCard(
                             title: "From Template",
                             description: templateDescription,
-                            isUnavailable: viewModel.templates.isEmpty,
+                            isUnavailable: viewModel.templates.isEmpty && library.templates.isEmpty,
                             action: { selectedOption = .fromTemplate }
                         ) {
                             TemplateArt(poses: templateArtPoses)
@@ -94,6 +99,9 @@ struct NewSequenceOptionsView: View {
                         dismiss()
                     }
                 }
+            }
+            .task {
+                await library.load()
             }
             .fullScreenCover(item: $selectedOption, onDismiss: {
                 if shouldDismissAfterSave {

@@ -1180,6 +1180,10 @@ struct SharedSectionCard: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(poseEntry.displayName(for: pose))
                                 .font(.subheadline)
+                            let switchSides = section.rounds > 1 && section.switchSides
+                            if let sides = poseEntry.sides(round: 1, switchSides: switchSides, oneSided: pose.oneSided) {
+                                SideBadge(sides: sides, switchSides: switchSides)
+                            }
                             if let duration = poseEntry.duration {
                                 Text("\(duration)s")
                                     .font(.caption)

@@ -11,21 +11,23 @@ import Foundation
 /// is spelled in English letters ("shirshasana" finds Sirsasana), and small typos ("warrier")
 enum PoseSearch {
 
-    /// Poses matching `query`, best matches first; every pose when there's nothing to search for
-    static func results(for query: String, in poses: [Pose]) -> [Pose] {
+    /// Poses matching `query`, best matches first; every pose when there's nothing to search for. Without typos,
+    /// names must have the words as typed, for a search that isn't for a name ("core" isn't a misspelled "corpse")
+    static func results(for query: String, in poses: [Pose], allowingTypos: Bool = true) -> [Pose] {
         let queryWords = words(in: query)
         guard !queryWords.isEmpty else { return poses }
 
         let names = poses.map(names(of:))
-        var search = Search(queryWords: queryWords, library: names)
+        var search = Search(queryWords: queryWords, library: names, allowingTypos: allowingTypos)
 
-        return zip(poses, names).enumerated()
-            .compactMap { index, entry -> (pose: Pose, score: Int, length: Int, index: Int)? in
-                guard let score = search.score(of: entry.1) else { return nil }
-                return (entry.0, score, entry.0.nameEnglish.count + entry.0.nameSanskrit.count, index)
+        return zip(poses, names)
+            .compactMap { pose, names -> (pose: Pose, score: Int, length: Int)? in
+                guard let score = search.score(of: names) else { return nil }
+                return (pose, score, pose.nameEnglish.count + pose.nameSanskrit.count)
             }
-            // Among equally good matches, shorter names are closer to what was typed
-            .sorted { ($0.score, $0.length, $0.index) < ($1.score, $1.length, $1.index) }
+            // Among equally good matches, shorter names are closer to what was typed; then by id, whatever order the
+            // poses came in, as on the website
+            .sorted { ($0.score, $0.length, $0.pose.id) < ($1.score, $1.length, $1.pose.id) }
             .map(\.pose)
     }
 
@@ -74,11 +76,13 @@ enum PoseSearch {
         /// spells them, so they get fewer typos (otherwise "pose" would also find "Paschimottanasana"): none
         /// for short words, one for long ones since the library itself spells some Sanskrit more than one way
         let correctlySpelled: Set<String>
+        let allowingTypos: Bool
         /// Typos between a search word and a library word, worked out once per pair
         private var typoCache: [String: [String: Int?]] = [:]
 
-        init(queryWords: [String], library: [Names]) {
+        init(queryWords: [String], library: [Names], allowingTypos: Bool) {
             self.queryWords = queryWords
+            self.allowingTypos = allowingTypos
             querySounds = queryWords.map { $0.count >= PoseSearch.minimumSoundLength ? PoseSearch.sound(of: $0) : nil }
             compactQuery = queryWords.joined()
             compactQuerySound = compactQuery.count >= PoseSearch.minimumSoundLength ? PoseSearch.sound(of: compactQuery) : nil
@@ -104,8 +108,8 @@ enum PoseSearch {
             for (queryWord, querySound) in zip(queryWords, querySounds) {
                 if names.words.contains(where: { PoseSearch.word($0, matches: queryWord) }) { continue }
                 if let querySound, names.sanskritSounds.contains(where: { $0.contains(querySound) }) { continue }
-                let limit = correctlySpelled.contains(queryWord)
-                    ? (queryWord.count >= 8 ? 1 : 0)
+                let limit = !allowingTypos ? 0
+                    : correctlySpelled.contains(queryWord) ? (queryWord.count >= 8 ? 1 : 0)
                     : PoseSearch.allowedTypos(in: queryWord)
                 var candidates = names.words.compactMap { typos(between: queryWord, and: $0, limit: limit) }
                 if let querySound {

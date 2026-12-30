@@ -112,7 +112,7 @@ struct HomeView: View {
             .navigationTitle("Home")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: Pose.self) { pose in
-                PoseDetailView(pose: pose, poses: poseViewModel.poses, sequenceViewModel: sequenceViewModel)
+                PoseDetailView(pose: pose, poses: poseViewModel.poses, sequenceViewModel: sequenceViewModel, onShowMySequences: { selectedTab = .mySequences })
             }
             .sheet(isPresented: $showingNewSequenceOptions) {
                 NewSequenceOptionsView(
