@@ -107,6 +107,7 @@ struct TemplateEditorView: View {
             .sheet(isPresented: Binding(get: { addingToSection != nil }, set: { if !$0 { addingToSection = nil } })) {
                 PosePickerView(
                     poses: poses,
+                    place: draft.sections.firstIndex { $0.id == addingToSection }.map { PoseSuggestions.Place(sections: draft.sections, index: $0) },
                     onSelect: { pose, name, sanskrit in addPose(pose, name: name, sanskrit: sanskrit) },
                     allowMultiSelect: true,
                     onSelectMultiple: { $0.forEach { addPose($0) } },

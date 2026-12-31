@@ -7,9 +7,15 @@
 
 import SwiftUI
 
+/// Adds library poses, or a pose of the user's own, to a section. Before a search, the poses suggested for the section
+/// come first (PoseSuggestions), changing with each pose added
 struct PosePickerView: View {
     @Environment(\.dismiss) private var dismiss
     let poses: [Pose]
+    /// Where the poses go, as the sequence is now, for suggesting poses
+    var place: PoseSuggestions.Place?
+    /// The user's own sequences, whose habits count in the suggestions
+    var sequences: [YogaSequence] = []
     /// Called with the names to use for the pose: the library names unless the user changed them
     let onSelect: (_ pose: Pose, _ name: String, _ sanskrit: String) -> Void
     var allowMultiSelect: Bool = false
@@ -24,6 +30,7 @@ struct PosePickerView: View {
     @State private var showingCustomPose = false
     @State private var customPoseName = ""
     @State private var selectedPoseIds: Set<String> = []
+    @State private var library = TemplateLibrary.shared
 
     private var searchResults: PoseFinder.Results {
         PoseFinder.search(searchText, in: poses)
@@ -31,7 +38,8 @@ struct PosePickerView: View {
 
     /// A library pose to pick, ticked while choosing several, or added with its button
     @ViewBuilder
-    private func poseRow(_ pose: Pose) -> some View {
+    private func poseRow(_ pose: Pose, use: PoseSuggestions.Use) -> some View {
+        let popular = use.hot.contains(pose.id) ? use.templates[pose.id] : nil
         if allowMultiSelect {
             Button {
                 toggleMultiSelect(pose.id)
@@ -43,16 +51,7 @@ struct PosePickerView: View {
                         HStack(spacing: 12) {
                             PoseImageView(imageURL: pose.imageURL, size: 44, cornerRadius: 8)
 
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(pose.nameEnglish)
-                                    .font(.subheadline)
-                                    .fontWeight(.medium)
-                                    .foregroundStyle(.primary)
-
-                                Text(pose.nameSanskrit)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
+                            PosePickerRowText(pose: pose, popular: popular)
 
                             Spacer()
                         }
@@ -68,6 +67,7 @@ struct PosePickerView: View {
         } else {
             PosePickerRow(
                 pose: pose,
+                popular: popular,
                 onTap: {
                     selectedPoseForDetail = pose
                 },
@@ -124,22 +124,36 @@ struct PosePickerView: View {
                     }
                 }
 
+                let use = PoseSuggestions.Use(templates: library.all, sequences: sequences)
+                let suggestions = suggestions(use: use)
+                if !suggestions.isEmpty {
+                    Section {
+                        ForEach(suggestions) { pose in
+                            poseRow(pose, use: use)
+                        }
+                    } header: {
+                        Label("Suggested for \(place.map { $0.sections[$0.index].name } ?? "")", systemImage: "sparkles")
+                    }
+                }
+
                 // Pose library: by name, and for what the search asks for ("core", "warm-up"), whichever fits better first
                 let results = searchResults
                 Section {
                     ForEach(results.foundFirst ? results.found : results.byName) { pose in
-                        poseRow(pose)
+                        poseRow(pose, use: use)
                     }
                 } header: {
                     if results.foundFirst {
                         Text("Poses for \(results.meaning.joined(separator: " · "))")
+                    } else if !suggestions.isEmpty {
+                        Text("All Poses")
                     }
                 }
                 let more = results.foundFirst ? results.byName : results.found
                 if !more.isEmpty {
                     Section(results.foundFirst ? "By name" : "More for \(results.meaning.joined(separator: " · "))") {
                         ForEach(more) { pose in
-                            poseRow(pose)
+                            poseRow(pose, use: use)
                         }
                     }
                 }
@@ -148,6 +162,7 @@ struct PosePickerView: View {
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, prompt: "Search poses")
             .logsSearch(searchText, screen: "add_pose") { searchResults }
+            .task { await library.load() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(allowMultiSelect ? "Cancel" : "Done") {
@@ -198,6 +213,13 @@ struct PosePickerView: View {
             }
             .animation(.easeInOut, value: showingConfirmation)
         }
+    }
+
+    /// The poses suggested for the section before a search
+    private func suggestions(use: PoseSuggestions.Use) -> [Pose] {
+        guard let place, searchText.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
+        let posesById = Dictionary(poses.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return PoseSuggestions.suggest(at: place, from: poses, posesById: posesById, use: use)
     }
 
     private func toggleMultiSelect(_ poseId: String) {
@@ -269,8 +291,49 @@ struct PosePickerView: View {
     }
 }
 
+/// A pose's names in the picker
+struct PosePickerRowText: View {
+    let pose: Pose
+    /// The templates using it, when it's one of the most used
+    var popular: Int?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            // The flame follows the name's last word, however it wraps
+            Group {
+                if popular != nil {
+                    Text("\(pose.nameEnglish) \(Text(Image(systemName: "flame.fill")).foregroundStyle(.orange))")
+                } else {
+                    Text(pose.nameEnglish)
+                }
+            }
+            .font(.subheadline)
+            .fontWeight(.medium)
+            .foregroundStyle(.primary)
+            .accessibilityLabel(popular.map { "\(pose.nameEnglish), popular: in \($0) of YogaGeek's templates" } ?? pose.nameEnglish)
+
+            Text(pose.nameSanskrit)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// On the poses YogaGeek's templates use most
+struct PopularFlame: View {
+    let templates: Int
+
+    var body: some View {
+        Image(systemName: "flame.fill")
+            .font(.caption)
+            .foregroundStyle(.orange)
+            .accessibilityLabel("Popular: in \(templates) of YogaGeek's templates")
+    }
+}
+
 struct PosePickerRow: View {
     let pose: Pose
+    var popular: Int?
     let onTap: () -> Void
     let onAdd: () -> Void
 
@@ -281,16 +344,7 @@ struct PosePickerRow: View {
                 HStack(spacing: 12) {
                     PoseImageView(imageURL: pose.imageURL, size: 44, cornerRadius: 8)
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(pose.nameEnglish)
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                            .foregroundStyle(.primary)
-
-                        Text(pose.nameSanskrit)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    PosePickerRowText(pose: pose, popular: popular)
 
                     Spacer()
 

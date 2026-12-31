@@ -13,8 +13,8 @@ import FirebaseAuth
 class TemplateLibrary {
     static let shared = TemplateLibrary()
 
-    /// Every template, published or not
-    private var all: [SequenceTemplate] = []
+    /// Every template, published or not; suggesting poses goes by all of them, so everyone gets the same suggestions
+    private(set) var all: [SequenceTemplate] = []
     private(set) var hasLoaded = false
     private(set) var loadFailed = false
     /// Whether the account signed in can change templates: shows Edit and New Template

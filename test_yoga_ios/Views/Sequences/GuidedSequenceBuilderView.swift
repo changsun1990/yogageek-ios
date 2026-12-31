@@ -58,10 +58,9 @@ struct GuidedSequenceBuilderView: View {
     @State private var showingPosePicker = false
     @State private var sequenceName: String = ""
     @State private var selectedPoseForDetail: Pose?
-    @State private var cachedRecommendedPoses: [Pose] = []
+    @State private var library = TemplateLibrary.shared
     @State private var peakPoseTargetSectionIndex: Int?
     @State private var showingPeakSectionPicker = false
-    @State private var autoPlacementMessage: String?
     /// The name filled in for them, replaced if they change their choices before naming it themselves
     @State private var lastSuggestedName: String?
 
@@ -118,28 +117,30 @@ struct GuidedSequenceBuilderView: View {
             .sheet(isPresented: $showingPosePicker) {
                 PosePickerView(
                     poses: poses,
+                    place: place,
+                    sequences: viewModel.sequences,
                     onSelect: { pose, _, _ in
-                        addPoseWithAutoPlacement(pose)
+                        addPoseToCurrentSection(pose)
                     },
                     allowMultiSelect: true,
                     onSelectMultiple: { selectedPoses in
                         for pose in selectedPoses {
-                            addPoseWithAutoPlacement(pose)
+                            addPoseToCurrentSection(pose)
                         }
                     }
                 )
             }
             .sheet(item: $selectedPoseForDetail) { pose in
                 PoseDetailSheet(pose: pose) { _, _ in
-                    addPoseWithAutoPlacement(pose)
+                    addPoseToCurrentSection(pose)
                     selectedPoseForDetail = nil
                 }
             }
             .sheet(isPresented: $showingPeakSectionPicker) {
                 peakSectionPickerView
             }
-            .onChange(of: currentSectionIndex) { _, _ in
-                updateRecommendedPoses()
+            .task {
+                await library.load()
             }
         }
     }
@@ -395,21 +396,6 @@ struct GuidedSequenceBuilderView: View {
                 .background(Color.blue.opacity(0.1))
             }
 
-            // Auto-placement toast
-            if let message = autoPlacementMessage {
-                HStack {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                    Text(message)
-                        .font(.caption)
-                }
-                .padding(8)
-                .background(Color.green.opacity(0.1))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .padding(.horizontal)
-                .transition(.opacity)
-            }
-
             // Section tabs
             sectionTabs
 
@@ -509,7 +495,7 @@ struct GuidedSequenceBuilderView: View {
     private var emptySectionView: some View {
         VStack(spacing: 12) {
             HStack(spacing: -14) {
-                ForEach(cachedRecommendedPoses.prefix(3)) { pose in
+                ForEach(suggestions.prefix(3)) { pose in
                     PosePhoto(imageURL: pose.imageURL)
                         .frame(width: 58, height: 58)
                         .clipShape(Circle())
@@ -552,14 +538,16 @@ struct GuidedSequenceBuilderView: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
-                    ForEach(cachedRecommendedPoses.prefix(6)) { pose in
+                    let use = self.use
+                    ForEach(suggestions(use: use).prefix(6)) { pose in
                         RecommendedPoseCard(
                             pose: pose,
+                            popular: use.hot.contains(pose.id) ? use.templates[pose.id] : nil,
                             onTap: {
                                 selectedPoseForDetail = pose
                             },
                             onAdd: {
-                                addPoseWithAutoPlacement(pose)
+                                addPoseToCurrentSection(pose)
                             }
                         )
                     }
@@ -571,46 +559,28 @@ struct GuidedSequenceBuilderView: View {
         .background(Color.yogaCardBackground)
     }
 
-    private func categoriesForSection(_ index: Int) -> [PoseCategory] {
-        switch index {
-        case 0: return [.seated, .restorative, .prone]          // Integration
-        case 1: return [.standing, .forwardBend]                // Sun A
-        case 2: return [.standing, .backbend]                   // Sun B
-        case 3: return [.core, .prone]                          // Core
-        case 4: return [.standing, .balance, .armBalance]       // Standing and Balance
-        case 5: return [.hipOpener, .twist, .inversion, .bind]  // Hip and Spine
-        case 6: return [.restorative, .seated, .forwardBend]    // Surrender
-        default: return PoseCategory.allCases
-        }
+    /// Where poses go: the end of the section being built, around the category chosen
+    private var place: PoseSuggestions.Place {
+        PoseSuggestions.Place(
+            sections: sequence.sections,
+            index: currentSectionIndex,
+            // A category picked before switching to peak poses doesn't count
+            focus: startingPointChoice == .category ? selectedCategory?.rawValue : nil
+        )
     }
 
-    private func generateRecommendedPoses() -> [Pose] {
-        let sectionCategories = categoriesForSection(currentSectionIndex)
-        let categoryStrings = sectionCategories.map { $0.rawValue }
-
-        var sectionPoses: [Pose]
-        // A category picked before switching to peak poses doesn't count
-        if startingPointChoice == .category, let category = selectedCategory {
-            sectionPoses = poses.filter { pose in
-                pose.categories.contains(category.rawValue) ||
-                pose.categories.contains(where: { categoryStrings.contains($0) })
-            }
-        } else {
-            sectionPoses = poses.filter { pose in
-                pose.categories.contains(where: { categoryStrings.contains($0) })
-            }
-        }
-
-        if sectionPoses.count < 6 {
-            sectionPoses = poses
-        }
-
-        return Array(sectionPoses.shuffled().prefix(10))
+    /// How templates and the user's sequences use each pose
+    private var use: PoseSuggestions.Use {
+        PoseSuggestions.Use(templates: library.all, sequences: viewModel.sequences)
     }
 
-    private func updateRecommendedPoses() {
-        cachedRecommendedPoses = generateRecommendedPoses()
+    /// Suggestions for the section, following on from the pose before, changing with each pose added
+    private func suggestions(use: PoseSuggestions.Use) -> [Pose] {
+        let posesById = Dictionary(poses.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return PoseSuggestions.suggest(at: place, from: poses, posesById: posesById, use: use, count: 10)
     }
+
+    private var suggestions: [Pose] { suggestions(use: use) }
 
     private var sectionNavigationButtons: some View {
         HStack(spacing: 16) {
@@ -747,7 +717,6 @@ struct GuidedSequenceBuilderView: View {
         }
 
         sequence = YogaSequence(sections: sections, group: groupName)
-        updateRecommendedPoses()
 
         if sequenceName.isEmpty || sequenceName == lastSuggestedName {
             sequenceName = suggestedName
@@ -775,58 +744,6 @@ struct GuidedSequenceBuilderView: View {
         }
     }
 
-    private func addPoseWithAutoPlacement(_ pose: Pose) {
-        guard startingPointChoice == .category else {
-            addPoseToCurrentSection(pose)
-            return
-        }
-
-        if let autoIndex = bestSectionIndex(for: pose), autoIndex < sequence.sections.count {
-            let poseEntry = PoseEntry(adding: pose)
-            withAnimation {
-                sequence.sections[autoIndex].poses.append(poseEntry)
-            }
-            if autoIndex != currentSectionIndex {
-                autoPlacementMessage = "Added to \(sectionNames[autoIndex])"
-                DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                    withAnimation { autoPlacementMessage = nil }
-                }
-            }
-        } else {
-            addPoseToCurrentSection(pose)
-        }
-    }
-
-    private func bestSectionIndex(for pose: Pose) -> Int? {
-        let categoryToSection: [String: Int] = [
-            PoseCategory.seated.rawValue: 0,
-            PoseCategory.restorative.rawValue: 6,
-            PoseCategory.standing.rawValue: 4,
-            PoseCategory.balance.rawValue: 4,
-            PoseCategory.core.rawValue: 3,
-            PoseCategory.prone.rawValue: 3,
-            PoseCategory.hipOpener.rawValue: 5,
-            PoseCategory.twist.rawValue: 5,
-            PoseCategory.backbend.rawValue: 2,
-            PoseCategory.forwardBend.rawValue: 1,
-            PoseCategory.chest.rawValue: 2,
-            PoseCategory.armBalance.rawValue: 4,
-            PoseCategory.inversion.rawValue: 5,
-            PoseCategory.bind.rawValue: 5,
-        ]
-
-        if let category = selectedCategory, pose.categories.contains(category.rawValue) {
-            return categoryToSection[category.rawValue]
-        }
-
-        for cat in pose.categories {
-            if let sectionIdx = categoryToSection[cat] {
-                return sectionIdx
-            }
-        }
-
-        return nil
-    }
 
     private var peakSectionPickerView: some View {
         NavigationStack {
@@ -1216,6 +1133,8 @@ struct PoseRowInSection: View {
 
 struct RecommendedPoseCard: View {
     let pose: Pose
+    /// The templates using it, when it's one of the most used
+    var popular: Int?
     let onTap: () -> Void
     let onAdd: () -> Void
 
@@ -1225,6 +1144,14 @@ struct RecommendedPoseCard: View {
             Button(action: onTap) {
                 VStack(spacing: 8) {
                     PoseImageView(imageURL: pose.imageURL, size: 60, cornerRadius: 12)
+                        .overlay(alignment: .topTrailing) {
+                            if let popular {
+                                PopularFlame(templates: popular)
+                                    .padding(4)
+                                    .background(.regularMaterial, in: Circle())
+                                    .offset(x: 6, y: -6)
+                            }
+                        }
 
                     Text(pose.nameEnglish)
                         .font(.caption)

@@ -70,7 +70,11 @@ struct SequenceEditorView: View {
                     }
                 }
                 .sheet(isPresented: $showingPosePicker) {
-                    PosePickerView(poses: poses) { pose, name, sanskrit in
+                    PosePickerView(
+                        poses: poses,
+                        place: targetSectionIndex.map { PoseSuggestions.Place(sections: sequence.sections, index: $0) },
+                        sequences: viewModel.sequences
+                    ) { pose, name, sanskrit in
                         addPoseToSection(pose, name: name, sanskrit: sanskrit)
                     }
                 }
