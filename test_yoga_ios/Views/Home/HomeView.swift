@@ -86,7 +86,13 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
-                    heroBanner
+                    HomeHero(
+                        userName: userName,
+                        poses: poseViewModel.poses,
+                        isShowing: selectedTab == .home,
+                        onCreate: { requirePremium { showingNewSequenceOptions = true } },
+                        onBrowseTemplates: { selectedTab = .templates }
+                    )
 
                     if !recentSequences.isEmpty {
                         recentSequencesSection
@@ -159,82 +165,6 @@ struct HomeView: View {
             }
             .paywallSheet(for: $premiumAction)
         }
-    }
-
-    // MARK: - Hero Banner
-
-    private var heroBanner: some View {
-        ZStack(alignment: .bottomTrailing) {
-            VStack(alignment: .leading, spacing: 16) {
-                // Welcome chip
-                HStack(spacing: 4) {
-                    Image(systemName: "sparkles")
-                        .font(.caption2)
-                    Text("Welcome back, \(userName)")
-                        .font(.caption)
-                        .fontWeight(.medium)
-                }
-                .foregroundStyle(Color.yogaPrimary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Color.yogaPrimary.opacity(0.12))
-                .clipShape(Capsule())
-
-                // Title
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Design your perfect")
-                        .font(.yogaTitle(26))
-                        .foregroundStyle(.primary)
-
-                    Text("yoga flow")
-                        .font(.yogaAccent(28))
-                        .italic()
-                        .foregroundStyle(Color.yogaPrimary)
-                }
-
-                // Subtitle
-                Text("Create, manage, and practice beautiful yoga sequences with our intuitive drag-and-drop builder.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                // CTA button
-                Button {
-                    requirePremium { showingNewSequenceOptions = true }
-                } label: {
-                    Label("Create Sequence", systemImage: "plus")
-                        .font(.yogaHeadline())
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 24)
-                        .padding(.vertical, 12)
-                        .background(Color.yogaPrimary)
-                        .clipShape(Capsule())
-                }
-            }
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            // Decorative element
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [
-                            Color.yogaPrimary.opacity(0.15),
-                            Color.yogaSecondary.opacity(0.08),
-                            Color.clear
-                        ],
-                        center: .center,
-                        startRadius: 10,
-                        endRadius: 90
-                    )
-                )
-                .frame(width: 180, height: 180)
-                .offset(x: 50, y: 50)
-        }
-        .background(Color.yogaHeroBanner)
-        .clipShape(RoundedRectangle(cornerRadius: 20))
-        .yogaCardShadow()
-        .padding(.horizontal)
     }
 
     // MARK: - Recent Sequences
