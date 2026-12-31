@@ -20,6 +20,7 @@ struct SequenceEditorView: View {
     @State private var showingPosePicker = false
     @State private var targetSectionIndex: Int?
     @State private var showingPractice = false
+    @State private var watching: YogaSequence?
     @State private var selectedPoseForDetail: Pose?
     /// The pose being dragged, which can go to any section
     @State private var draggingPoseId: String?
@@ -86,6 +87,9 @@ struct SequenceEditorView: View {
                     set: { if !$0 { practiceStartSection = nil } }
                 )) {
                     PracticeView(sequence: sequence, poses: poses, startAtSection: practiceStartSection)
+                }
+                .sheet(item: $watching) { sequence in
+                    WatchFlowView(id: sequence.id, name: sequence.name, sections: sequence.sections)
                 }
                 .sheet(isPresented: $showingMusicPicker) {
                     MusicPickerView(musicManager: musicManager)
@@ -204,6 +208,13 @@ struct SequenceEditorView: View {
             .overlay(alignment: .bottomLeading) {
                 PoseBubbles(sequence: sequence, posesById: posesById, size: 30, shown: 6)
                     .padding(12)
+            }
+            // Plays it as it stands, saved or not
+            .overlay(alignment: .bottomTrailing) {
+                if WatchFlowView.canWatch(sequence.sections) {
+                    WatchFlowButton(title: "Watch") { watching = sequence }
+                        .padding(12)
+                }
             }
     }
 

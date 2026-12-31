@@ -22,6 +22,7 @@ struct TemplateDetailView: View {
     @State private var cover: Cover?
     @State private var premiumAction: PremiumAction?
     @State private var showingSaved = false
+    @State private var watching = false
     /// An admin deleted it, so the page closes once the editor does
     @State private var wasDeleted = false
 
@@ -57,6 +58,12 @@ struct TemplateDetailView: View {
                 TemplateCollage(template: current, posesById: posesById, photoHeight: 128)
                     .frame(height: 190)
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .overlay(alignment: .bottomTrailing) {
+                        if WatchFlowView.canWatch(sequenceSections) {
+                            WatchFlowButton { watching = true }
+                                .padding(12)
+                        }
+                    }
 
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
@@ -115,6 +122,9 @@ struct TemplateDetailView: View {
                 }
             }
         }
+        .sheet(isPresented: $watching) {
+            WatchFlowView(id: current.id, name: current.name, sections: sequenceSections)
+        }
         .fullScreenCover(item: $cover, onDismiss: {
             if wasDeleted { dismiss() }
         }) { cover in
@@ -142,6 +152,9 @@ struct TemplateDetailView: View {
             Text("It's yours to change: adjust the poses, set hold times or add your own cues.")
         }
     }
+
+    /// The template's sections as a sequence has them, for the demo
+    private var sequenceSections: [YogaSection] { current.makeSequence().sections }
 
     private var actions: some View {
         HStack(spacing: 12) {

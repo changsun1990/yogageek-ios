@@ -59,6 +59,30 @@ actor SpeechClipService {
         }
     }
 
+    /// Where each phrase's recording is, for the website's 3D demo in the app to play (nil where one couldn't be made)
+    func recordingURLs(for phrases: [String]) async -> [String?] {
+        let batches = stride(from: 0, to: phrases.count, by: Self.batchSize).map {
+            Array(phrases[$0..<min($0 + Self.batchSize, phrases.count)])
+        }
+        var found = [[String?]](repeating: [], count: batches.count)
+        await withTaskGroup(of: (Int, [String?]).self) { group in
+            for (index, batch) in batches.enumerated() {
+                group.addTask {
+                    do {
+                        return (index, try await self.requestRecordingURLs(for: batch).map { $0?.absoluteString })
+                    } catch {
+                        print("[SpeechClipService] Fetching recordings failed: \(error)")
+                        return (index, Array(repeating: nil, count: batch.count))
+                    }
+                }
+            }
+            for await (index, urls) in group {
+                found[index] = urls
+            }
+        }
+        return found.flatMap { $0 }
+    }
+
     private nonisolated func cachedClip(for phrase: String) -> URL? {
         let url = fileURL(for: phrase)
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
