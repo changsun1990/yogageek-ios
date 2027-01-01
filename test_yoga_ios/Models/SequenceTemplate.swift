@@ -119,10 +119,12 @@ struct TemplateGoalStyle {
         case "Full Body Flow": (symbol, color) = ("figure.flexibility", Color.yogaPrimary)
         case "Core Strength": (symbol, color) = ("bolt.fill", Color(red: 0.85, green: 0.39, blue: 0.38))
         case "Hips & Hamstrings": (symbol, color) = ("figure.cooldown", Color(red: 0.79, green: 0.44, blue: 0.60))
-        case "Back & Posture": (symbol, color) = ("figure.stand", Color(red: 0.27, green: 0.58, blue: 0.60))
+        // A column of vertebrae, like the website's spine icon
+        case "Back & Posture": (symbol, color) = ("lines.measurement.vertical", Color(red: 0.27, green: 0.58, blue: 0.60))
         case "Balance & Focus": (symbol, color) = ("scope", Color(red: 0.35, green: 0.53, blue: 0.78))
         case "Wind Down": (symbol, color) = ("moon.stars.fill", Color(red: 0.42, green: 0.43, blue: 0.72))
-        case "Cool-Down & Recovery": (symbol, color) = ("leaf.fill", Color(red: 0.35, green: 0.64, blue: 0.51))
+        // Heart openers, as on the website
+        case "Shoulders & Chest": (symbol, color) = ("heart.fill", Color(red: 0.35, green: 0.64, blue: 0.51))
         default: (symbol, color) = ("sparkles", Color.yogaPrimary)
         }
     }
