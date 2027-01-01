@@ -184,6 +184,27 @@ struct PracticeView: View {
                 }
                 .accessibilityLabel("Voice: \(viewModel.voice.title)")
 
+                // Only when a section has a time its poses could share
+                if viewModel.canChooseTiming {
+                    Menu {
+                        Picker("Timing", selection: Binding(get: { viewModel.timing }, set: { viewModel.setTiming($0) })) {
+                            ForEach(PracticeTiming.allCases, id: \.self) { timing in
+                                Label {
+                                    Text(timing.title)
+                                    Text(timing.detail)
+                                } icon: {
+                                    Image(systemName: timing.systemImage)
+                                }
+                            }
+                        }
+                    } label: {
+                        Image(systemName: viewModel.timing.systemImage)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .accessibilityLabel("Timing: \(viewModel.timing.title)")
+                }
+
                 Button { showingMusicPicker = true } label: {
                     Image(systemName: musicManager.activeService != .none ? "music.note.list" : "music.note")
                         .font(.subheadline)

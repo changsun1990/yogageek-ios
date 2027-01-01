@@ -11,6 +11,8 @@ import UniformTypeIdentifiers
 struct SectionEditorView: View {
     @Binding var section: YogaSection
     let poses: [Pose]
+    /// One round's time when it comes from the whole sequence's or template's length rather than the section's own
+    var roundSeconds: Int?
     let onDelete: () -> Void
     let onAddPose: () -> Void
     var onPoseTap: ((Pose) -> Void)?
@@ -241,6 +243,7 @@ struct SectionEditorView: View {
                                     poseEntry: $section.poses[index],
                                     pose: pose,
                                     switchSides: section.rounds > 1 && section.switchSides,
+                                    share: shares?[poseEntry.id],
                                     selected: selected.map { $0.contains(poseEntry.id) },
                                     onSelect: { toggleSelected(poseEntry.id) },
                                     onTap: { if let pose { onPoseTap?(pose) } },
@@ -325,7 +328,47 @@ struct SectionEditorView: View {
         )
     }
 
+    /// How practice's smart timing shares one round between the poses without a duration of their own
+    private var shares: [String: Int]? {
+        guard let seconds = roundSeconds ?? section.sectionDuration, seconds > 0, !section.poses.isEmpty else { return nil }
+        let posesById = Dictionary(poses.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return SmartTiming.poseShares(section, seconds: seconds, poses: posesById)
+    }
+
+    /// What practice does with the section's time, as on the website
+    private var sectionTimeHint: String? {
+        guard let seconds = section.sectionDuration else {
+            return section.poseDuration > 0 ? nil : "Optional: practice shares it between the poses, so you don't have to time each one."
+        }
+        guard let shares, let shortest = shares.values.min(), let longest = shares.values.max() else {
+            return "Shared between the poses in practice."
+        }
+        let eachRound = section.rounds > 1
+        let needed = SmartTiming.sharedRoundSeconds(section, shares: shares)
+        if needed > (roundSeconds ?? seconds) {
+            return "Too short for these poses: practice will take \(SmartTiming.exactDuration(needed))\(eachRound ? " a round" : "")."
+        }
+        let range = shortest == longest ? "" : "\(SmartTiming.exactDuration(shortest)) to "
+        return "Shared between the poses\(eachRound ? " each round" : ""): \(range)\(SmartTiming.exactDuration(longest)) each. A pose with its own duration keeps it."
+    }
+
     private var sectionDurationEditor: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            sectionDurationControls
+            if let sectionTimeHint {
+                Text(sectionTimeHint)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(Color.yogaPrimary.opacity(0.05))
+        .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+
+    private var sectionDurationControls: some View {
         HStack(spacing: 12) {
             // Toggle custom duration
             Toggle(isOn: Binding(
@@ -400,10 +443,6 @@ struct SectionEditorView: View {
             Spacer(minLength: 0)
             doneButton(closing: $showingDurationInput)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(Color.yogaPrimary.opacity(0.05))
-        .transition(.opacity.combined(with: .move(edge: .top)))
     }
 
     /// Moves a dragged pose to where `target` is, or to the end: across sections when the editor allows it
@@ -643,6 +682,8 @@ struct PoseRowView: View {
     let pose: Pose?
     /// Its section works the other side each round
     var switchSides = false
+    /// Its seconds from the section's time, when it has no duration of its own
+    var share: Int?
     /// Whether the pose is ticked, while selecting several; nil otherwise
     var selected: Bool?
     var onSelect: () -> Void = {}
@@ -806,6 +847,19 @@ struct PoseRowView: View {
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 3)
                                     .background(Capsule().fill(Color.yogaPrimary.opacity(0.85)))
+                            } else if let share {
+                                HStack(spacing: 3) {
+                                    Image(systemName: "sparkles")
+                                        .font(.system(size: 9, weight: .semibold))
+                                    Text(SmartTiming.exactDuration(share))
+                                }
+                                .font(.caption)
+                                .fontWeight(.medium)
+                                .foregroundStyle(Color.yogaPrimary)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(Capsule().fill(Color.yogaPrimary.opacity(0.12)))
+                                .accessibilityLabel("Its share of the section's time: \(SmartTiming.exactDuration(share))\(poseEntry.timesThrough > 1 ? " each time" : "")")
                             }
                         }
                     }

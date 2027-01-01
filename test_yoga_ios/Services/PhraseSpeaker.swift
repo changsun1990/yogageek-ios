@@ -32,19 +32,67 @@ final class PhraseSpeaker {
         }
     }
 
-    /// Replaces whatever is being spoken
-    func speak(_ phrases: [String]) {
+    /// A short pause between phrases so they don't run together, in seconds
+    private static let pause = 0.5
+    /// The longest silence between cues when a pose has time to spare, in seconds
+    private static let longestGap = 5.0
+    /// A phrase's length until its recording is on the device: about this long for each letter
+    private static let secondsPerLetter = 0.07
+    /// Each recording's length, once measured
+    private var lengths: [String: Double] = [:]
+
+    /// Replaces whatever is being spoken: the phrases in turn, then the cues, in order. Given the seconds there are,
+    /// it only starts a cue that will finish in time, and with time to spare it leaves room to breathe between them,
+    /// as on the website. `onCue` is told each cue's place in the list once it has been said in full
+    func speak(_ phrases: [String], cues: [String] = [], seconds: Int? = nil, onCue: ((Int) -> Void)? = nil) {
         stop()
+        let deadline = seconds.map { ContinuousClock.now + .seconds(Double($0) - min(1, Double($0) / 10)) }
+        let all = phrases + cues
         task = Task { [weak self] in
-            for (index, phrase) in phrases.enumerated() {
-                // A short pause between phrases so they don't run together
+            var gap = 0.0
+            var anyCue = false
+            for (index, phrase) in all.enumerated() {
+                let isCue = index >= phrases.count
                 if index > 0 {
-                    try? await Task.sleep(for: .milliseconds(500))
+                    try? await Task.sleep(for: .seconds(Self.pause + (anyCue ? gap : 0)))
                 }
                 guard let self, !Task.isCancelled else { return }
-                await self.play(phrase)
+                // Wait a moment for a recording that's still downloading, so the voice doesn't keep switching
+                let clip = await SpeechClipService.shared.clip(for: phrase, timeout: .seconds(4))
+                guard !Task.isCancelled else { return }
+                if isCue, let deadline {
+                    let left = (deadline - .now) / .seconds(1)
+                    if self.length(of: phrase, clip: clip) > left {
+                        // Later cues build on this one, so they aren't said without it, unless nothing would be said at all
+                        if anyCue { break }
+                        continue
+                    }
+                    // Once, before the first cue: the time the cues won't need goes between them
+                    if !anyCue {
+                        let rest = all[index...]
+                        let needed = rest.reduce(0) { $0 + self.length(of: $1) } + Self.pause * Double(rest.count - 1)
+                        gap = min(Self.longestGap - Self.pause, max(0, (left - needed) / Double(rest.count)))
+                    }
+                }
+                await self.play(phrase, clip: clip)
+                guard !Task.isCancelled else { return }
+                if isCue {
+                    anyCue = true
+                    onCue?(index - phrases.count)
+                }
             }
         }
+    }
+
+    /// A phrase's length in seconds: measured from its recording, or guessed from its letters until there is one
+    private func length(of phrase: String, clip: URL? = nil) -> Double {
+        if let known = lengths[phrase] { return known }
+        if let clip = clip ?? SpeechClipService.shared.cachedClip(for: phrase),
+           let seconds = try? AVAudioPlayer(contentsOf: clip).duration, seconds > 0 {
+            lengths[phrase] = seconds
+            return seconds
+        }
+        return Double(phrase.count) * Self.secondsPerLetter
     }
 
     func stop() {
@@ -63,10 +111,7 @@ final class PhraseSpeaker {
         self.currentPhrase = nil
     }
 
-    private func play(_ phrase: String) async {
-        // Wait a moment for a recording that's still downloading, so the voice doesn't keep switching
-        let clip = await SpeechClipService.shared.clip(for: phrase, timeout: .seconds(4))
-        guard !Task.isCancelled else { return }
+    private func play(_ phrase: String, clip: URL?) async {
         var startAt: TimeInterval = 0
         if let clip, let voiceCommands {
             // The microphone doesn't hear it this way, so it isn't tracked in currentPhrase

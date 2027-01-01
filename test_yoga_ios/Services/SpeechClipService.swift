@@ -83,7 +83,8 @@ actor SpeechClipService {
         return found.flatMap { $0 }
     }
 
-    private nonisolated func cachedClip(for phrase: String) -> URL? {
+    /// The phrase's recording when it's already on the device
+    nonisolated func cachedClip(for phrase: String) -> URL? {
         let url = fileURL(for: phrase)
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }

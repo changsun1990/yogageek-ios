@@ -237,6 +237,8 @@ struct TemplateEditorView: View {
                     SectionEditorView(
                         section: $section,
                         poses: poses,
+                        // A section without a time of its own practices its share of the minutes, each round alike
+                        roundSeconds: section.isTimed || seconds[index] == 0 ? nil : seconds[index] / section.rounds,
                         onDelete: {
                             withAnimation { draft.sections.removeAll { $0.id == id } }
                         },

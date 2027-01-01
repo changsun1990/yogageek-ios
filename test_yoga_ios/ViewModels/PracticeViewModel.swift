@@ -32,6 +32,33 @@ enum PracticeVoice: String, CaseIterable {
     }
 }
 
+/// For sections with a time: shared between their poses, or one timer while the user moves on by themselves
+enum PracticeTiming: String, CaseIterable {
+    case smart
+    case section
+
+    var title: String {
+        switch self {
+        case .smart: "Smart Timing"
+        case .section: "Section Timer"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .smart: "Shares each section's time between its poses and moves on for you"
+        case .section: "One timer for the section; you move between poses"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .smart: "sparkles"
+        case .section: "clock"
+        }
+    }
+}
+
 enum TimingMode {
     case perPose      // individual pose timers
     case sectionLevel // one timer for the whole section, all poses visible
@@ -60,10 +87,15 @@ class PracticeViewModel {
     // Practice data
     let sequence: YogaSequence
     let poses: [Pose]
+    private let posesById: [String: Pose]
     let isSectionPractice: Bool
+    /// Whether a section has a time to share, so there's a timing to choose
+    let canChooseTiming: Bool
     private(set) var flattenedPoses: [PracticeStep] = []
     /// Effective section durations, for each round (may include distributed sequence target)
     private var effectiveSectionDurations: [String: Int] = [:]
+    /// With smart timing, each pose's seconds by section, then by entry
+    private var shares: [String: [String: Int]] = [:]
     /// Where practice starts, and starts again
     private var startIndex = 0
 
@@ -79,8 +111,13 @@ class PracticeViewModel {
     private(set) var voice = PracticeVoice(rawValue: UserDefaults.standard.string(forKey: PracticeViewModel.voiceKey) ?? "") ?? .poseNames
     var audioEnabled: Bool { voice != .silent }
     var readCuesEnabled: Bool { voice == .namesAndCues }
+    /// Remembered between sessions, as on the website
+    private(set) var timing = PracticeTiming(rawValue: UserDefaults.standard.string(forKey: PracticeViewModel.timingKey) ?? "") ?? .smart
+    /// How many of its cues the current pose has got through, over the times it's repeated
+    private var cuesSaid = 0
 
     private static let voiceKey = "practiceVoice"
+    private static let timingKey = "practiceTiming"
 
     // Timer
     private var timer: Timer?
@@ -88,10 +125,6 @@ class PracticeViewModel {
     // Audio
     private let speaker = PhraseSpeaker()
     private var audioPlayer: AVAudioPlayer?
-
-    /// Fallback duration (seconds) for poses in a perPose section that have no
-    /// explicit duration set. Keeps auto-play flowing instead of getting stuck.
-    private static let defaultPoseDuration = 30
 
     // MARK: - Timing Mode
 
@@ -102,8 +135,8 @@ class PracticeViewModel {
     func timingMode(forSection index: Int) -> TimingMode {
         guard sequence.sections.indices.contains(index) else { return .flow }
         let section = sequence.sections[index]
-        // If any pose in the section has an explicit duration → perPose
-        if section.poses.contains(where: { $0.duration != nil }) {
+        // If its time is shared between its poses, or any pose has an explicit duration → perPose
+        if shares[section.id] != nil || section.poses.contains(where: { $0.duration != nil }) {
             return .perPose
         }
         // If section has a duration (set or distributed from sequence) → sectionLevel
@@ -162,6 +195,11 @@ class PracticeViewModel {
     /// Total duration of the whole session, used for the session countdown.
     /// Priority: sequence.targetDuration → sum of pose durations → sum of section durations.
     var sessionTotalDuration: Int {
+        // With smart timing, exactly what it runs, when every section has a time
+        let withPoses = sequence.sections.filter { !$0.poses.isEmpty }
+        if !shares.isEmpty, withPoses.allSatisfy({ shares[$0.id] != nil }) {
+            return withPoses.reduce(0) { $0 + SmartTiming.sharedRoundSeconds($1, shares: shares[$1.id] ?? [:]) * $1.rounds }
+        }
         if sequence.targetDuration > 0 { return sequence.targetDuration }
         // Every time a pose repeats, in every round
         let poseDurations = flattenedPoses.reduce(0) { $0 + ($1.poseEntry.duration ?? 0) }
@@ -231,8 +269,12 @@ class PracticeViewModel {
     init(sequence: YogaSequence, poses: [Pose], startAtSection: Int? = nil) {
         self.sequence = sequence
         self.poses = poses
+        let posesById = Dictionary(poses.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        self.posesById = posesById
         self.isSectionPractice = startAtSection != nil
-        distributeSequenceDuration()
+        let seconds = SmartTiming.sectionSeconds(sequence, poses: posesById)
+        canChooseTiming = sequence.sections.contains { seconds[$0.id] != nil && $0.poses.contains { $0.duration == nil } }
+        workOutTiming()
         flattenPoses()
         setupAudioSession()
 
@@ -254,6 +296,22 @@ class PracticeViewModel {
             sectionTimeRemaining = sectionTotalDuration
         case .flow:
             break
+        }
+    }
+
+    /// Each section's timer for one round, and with smart timing each pose's share of it
+    private func workOutTiming() {
+        effectiveSectionDurations = [:]
+        shares = [:]
+        guard timing == .smart else {
+            distributeSequenceDuration()
+            return
+        }
+        effectiveSectionDurations = SmartTiming.sectionSeconds(sequence, poses: posesById)
+        for section in sequence.sections {
+            if let seconds = effectiveSectionDurations[section.id] {
+                shares[section.id] = SmartTiming.poseShares(section, seconds: seconds, poses: posesById)
+            }
         }
     }
 
@@ -309,12 +367,33 @@ class PracticeViewModel {
         }
     }
 
-    /// Returns the pose's own explicit duration, or 0.
-    /// Does NOT distribute section duration to individual poses.
+    /// The pose's own duration, or its share of the section's time with smart timing. A pose with neither in a
+    /// perPose section still moves on, after the default, rather than getting stuck; elsewhere it's 0
     private func durationForPose(at index: Int) -> Int {
         guard index < flattenedPoses.count else { return 0 }
-        let entry = flattenedPoses[index].poseEntry
-        return entry.duration ?? 0
+        let step = flattenedPoses[index]
+        let sectionId = sequence.sections[step.sectionIndex].id
+        return step.poseEntry.duration ?? shares[sectionId]?[step.poseEntry.id]
+            ?? (timingMode(forSection: step.sectionIndex) == .perPose ? SmartTiming.defaultPoseDuration : 0)
+    }
+
+    /// Switches the timing partway: the pose starts over, or the section's timer has what this pose and the rest had
+    func setTiming(_ newTiming: PracticeTiming) {
+        guard newTiming != timing else { return }
+        if newTiming == .section, let current = currentStep, shares[sequence.sections[current.sectionIndex].id] != nil {
+            let rest = flattenedPoses.indices
+                .filter { $0 > currentIndex && flattenedPoses[$0].sectionIndex == current.sectionIndex && flattenedPoses[$0].round == current.round }
+                .reduce(0) { $0 + durationForPose(at: $1) }
+            sectionTimeRemaining = timeRemaining + rest
+        }
+        timing = newTiming
+        UserDefaults.standard.set(newTiming.rawValue, forKey: Self.timingKey)
+        workOutTiming()
+        timeRemaining = durationForPose(at: currentIndex)
+        // What's being said was fitted to the time before
+        if isPlaying {
+            announcePose()
+        }
     }
 
     // MARK: - Playback Controls
@@ -330,12 +409,7 @@ class PracticeViewModel {
     func play() {
         guard !isComplete else { return }
         isPlaying = true
-        announcePose()
-        if currentTimingMode == .perPose, !currentPoseIsTimed {
-            // Pose has no explicit duration — use the default so playback
-            // doesn't get stuck waiting for a manual tap.
-            timeRemaining = Self.defaultPoseDuration
-        }
+        announcePose(seconds: timeRemaining)
         // In flow too, to count the session's time
         startTimer()
     }
@@ -416,10 +490,6 @@ class PracticeViewModel {
 
         guard isPlaying else { return }
         announcePose()
-        if currentTimingMode == .perPose, !currentPoseIsTimed {
-            // No explicit duration — use the default so playback keeps flowing.
-            timeRemaining = Self.defaultPoseDuration
-        }
         startTimer()
     }
 
@@ -499,13 +569,23 @@ class PracticeViewModel {
 
     // MARK: - Audio
 
-    private func announcePose() {
-        guard audioEnabled, currentPoseEntry != nil else { return }
-        speaker.speak(phrases(at: currentIndex, withCues: readCuesEnabled))
+    /// Says the pose, with the cues that fit the seconds it has; all of them when it isn't timed
+    private func announcePose(seconds: Int? = nil) {
+        guard audioEnabled, let step = currentStep else { return }
+        // A repeated pose goes on with the cues there wasn't time for before
+        if step.rep == 1 {
+            cuesSaid = 0
+        }
+        let from = cuesSaid
+        let timed = currentTimingMode == .perPose
+        let cues = readCuesEnabled && (step.rep == 1 || timed) ? Array(cuesForSpeech(at: currentIndex).dropFirst(from)) : []
+        speaker.speak(phrases(at: currentIndex), cues: cues, seconds: timed ? seconds ?? durationForPose(at: currentIndex) : nil) { [weak self] cue in
+            self?.cuesSaid = from + cue + 1
+        }
     }
 
-    /// What practice says for a step: the round when one starts, the pose's name and how many times, and its cues
-    private func phrases(at index: Int, withCues: Bool) -> [String] {
+    /// What practice says for a step, before its cues: the round when one starts, and the pose's name and how many times
+    private func phrases(at index: Int) -> [String] {
         let step = flattenedPoses[index]
         // After the first time, a repeated pose is counted rather than named again
         if step.rep > 1 { return [String(step.rep)] }
@@ -520,9 +600,6 @@ class PracticeViewModel {
         }
         if step.reps > 1 {
             phrases.append("\(step.reps) times")
-        }
-        if withCues {
-            phrases += cuesForSpeech(at: index)
         }
         return phrases
     }
@@ -541,7 +618,7 @@ class PracticeViewModel {
     /// Fetches natural-voice recordings for everything practice will say, starting with the current pose
     func prepareSpeech() async {
         let upcoming = Array(flattenedPoses.indices.dropFirst(currentIndex)) + Array(flattenedPoses.indices.prefix(currentIndex))
-        let upcomingPhrases = upcoming.flatMap { phrases(at: $0, withCues: readCuesEnabled) }
+        let upcomingPhrases = upcoming.flatMap { phrases(at: $0) + (readCuesEnabled ? cuesForSpeech(at: $0) : []) }
         await SpeechClipService.shared.prefetch(upcomingPhrases)
     }
 
@@ -600,8 +677,11 @@ class PracticeViewModel {
         }
         Task { await prepareSpeech() }
         if isPlaying {
-            // Read the current pose's cues now rather than waiting for the next pose
-            speaker.speak(cuesForSpeech(at: currentIndex))
+            // Read the current pose's cues now rather than waiting for the next pose, in the time it has left
+            cuesSaid = 0
+            speaker.speak([], cues: cuesForSpeech(at: currentIndex), seconds: currentTimingMode == .perPose ? timeRemaining : nil) { [weak self] cue in
+                self?.cuesSaid = cue + 1
+            }
         }
     }
 

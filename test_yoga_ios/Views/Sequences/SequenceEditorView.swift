@@ -302,7 +302,9 @@ struct SequenceEditorView: View {
     }
 
     private var sectionsView: some View {
-        VStack(spacing: 16) {
+        // What practice's smart timing gives each section, for the poses' shares
+        let roundSeconds = SmartTiming.sectionSeconds(sequence, poses: Dictionary(poses.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }))
+        return VStack(spacing: 16) {
             ForEach(Array(sequence.sections.enumerated()), id: \.element.id) { index, section in
                 SectionEditorView(
                     section: Binding(
@@ -310,6 +312,7 @@ struct SequenceEditorView: View {
                         set: { sequence.sections[index] = $0 }
                     ),
                     poses: poses,
+                    roundSeconds: roundSeconds[section.id],
                     onDelete: {
                         withAnimation {
                             _ = sequence.sections.remove(at: index)
