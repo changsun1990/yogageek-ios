@@ -44,6 +44,9 @@ struct SequenceTemplate: Identifiable, Hashable {
 
     var poseIds: [String] { sections.flatMap(\.poseIds) }
 
+    /// The goal whose templates anyone can see; the others open with a free account, as on the website
+    static let freeGoal = "Morning Stretch"
+
     /// The levels an admin can choose from
     static let levels = ["Beginner", "All levels", "Intermediate", "Advanced"]
 

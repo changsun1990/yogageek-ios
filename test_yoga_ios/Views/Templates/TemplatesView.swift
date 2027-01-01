@@ -5,14 +5,16 @@
 
 import SwiftUI
 
-/// YogaGeek's ready-made sequences, a shelf for each goal, for anyone to browse; practicing one or
-/// making it your own is part of Premium, as with your own sequences
+/// YogaGeek's ready-made sequences, a shelf for each goal: all of them for anyone signed in, and the free goal's for
+/// guests, with the others to sign up for, as on the website. Practicing one or making it your own is part of
+/// Premium, as with your own sequences
 struct TemplatesView: View {
     let poses: [Pose]
     var sequenceViewModel: SequenceViewModel
     var communityViewModel: CommunityViewModel?
     var onShowMySequences: () -> Void = {}
 
+    @Environment(\.account) private var account
     @State private var library = TemplateLibrary.shared
     /// The length chosen at the top, or nil for any
     @State private var minutes: Int?
@@ -55,7 +57,7 @@ struct TemplatesView: View {
                             .tint(Color.yogaPrimary)
                         }
                     } else {
-                        ForEach(library.goals, id: \.self) { goal in
+                        ForEach(account.isSignedIn ? library.goals : library.goals.filter { $0 == SequenceTemplate.freeGoal }, id: \.self) { goal in
                             let templates = library.templates.filter { $0.goal == goal && (minutes == nil || $0.minutes == minutes) }
                             if !templates.isEmpty {
                                 VStack(alignment: .leading, spacing: 12) {
@@ -67,6 +69,10 @@ struct TemplatesView: View {
                                     }
                                 }
                             }
+                        }
+                        let others = library.goals.filter { $0 != SequenceTemplate.freeGoal }
+                        if !account.isSignedIn && !others.isEmpty {
+                            moreTemplates(others)
                         }
                     }
                 }
@@ -134,6 +140,51 @@ struct TemplatesView: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// Under the free goal's templates for a guest: the other goals, which a free account opens
+    private func moreTemplates(_ goals: [String]) -> some View {
+        VStack(spacing: 14) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
+                ForEach(goals, id: \.self) { goal in
+                    let style = TemplateGoalStyle(goal: goal)
+                    Label {
+                        Text(goal)
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                    } icon: {
+                        Image(systemName: style.symbol)
+                            .foregroundStyle(style.color)
+                    }
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity)
+                    .background(Color.yogaCardBackground, in: Capsule())
+                }
+            }
+            .accessibilityHidden(true)
+
+            VStack(spacing: 6) {
+                Text("Every goal, free with an account")
+                    .font(.yogaTitle(20))
+                Text("Create a free account to see all the templates and watch their demos. Practicing them and making them your own are part of Premium, and your first month is free.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .multilineTextAlignment(.center)
+
+            VStack(spacing: 10) {
+                Button("Create a free account") { account.openSignIn(.signUp) }
+                    .buttonStyle(PillButtonStyle(prominent: true))
+                Button("Sign in") { account.openSignIn(.signIn) }
+                    .buttonStyle(PillButtonStyle(prominent: false))
+            }
+        }
+        .padding(20)
+        .background(Color.yogaPrimary.opacity(0.08), in: RoundedRectangle(cornerRadius: 20))
+        .padding(.horizontal)
     }
 
     private func goalHeader(_ goal: String, count: Int) -> some View {
