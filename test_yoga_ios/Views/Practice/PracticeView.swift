@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import UIKit
 
 struct PracticeView: View {
     @Environment(\.dismiss) private var dismiss
@@ -17,6 +18,14 @@ struct PracticeView: View {
     @State private var voiceEnabled = false
     @State private var voiceCommandFeedback: String? = nil
     @State private var showVoiceHelp = false
+    /// The whole photo filling the screen, as on the website
+    @State private var immersive = false
+    /// In full screen, the buttons fade while practice plays, until the screen is tapped
+    @State private var controlsHidden = false
+    @State private var fadeTask: Task<Void, Never>?
+
+    /// How long the buttons stay in full screen after the last tap
+    private static let fadeAfter: Duration = .seconds(3)
 
     init(sequence: YogaSequence, poses: [Pose], startAtSection: Int? = nil) {
         _viewModel = State(initialValue: PracticeViewModel(sequence: sequence, poses: poses, startAtSection: startAtSection))
@@ -30,6 +39,8 @@ struct PracticeView: View {
 
                     if viewModel.isComplete {
                         completionView
+                    } else if immersive {
+                        immersiveLayout(landscape: geo.size.width > geo.size.height)
                     } else if geo.size.width > geo.size.height {
                         landscapeLayout(geo: geo)
                     } else {
@@ -51,8 +62,23 @@ struct PracticeView: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
+            .statusBarHidden(immersive)
+            .persistentSystemOverlays(immersive ? .hidden : .automatic)
             .task {
                 await viewModel.prepareSpeech()
+            }
+            .task(id: viewModel.upcomingPose?.imageURL) {
+                // The next photo is ready when its pose comes
+                guard let url = viewModel.upcomingPose.flatMap({ URL(string: $0.imageURL) }), url.scheme?.hasPrefix("http") == true else { return }
+                _ = try? await URLSession.shared.data(from: url)
+            }
+            .onChange(of: viewModel.isComplete) { _, complete in
+                if complete {
+                    setImmersive(false)
+                }
+            }
+            .onChange(of: viewModel.isPlaying) {
+                showControls()
             }
             .sheet(isPresented: $showingMusicPicker) {
                 MusicPickerView(musicManager: musicManager)
@@ -62,6 +88,8 @@ struct PracticeView: View {
             }
             .onDisappear {
                 viewModel.end()
+                fadeTask?.cancel()
+                UIApplication.shared.isIdleTimerDisabled = false
                 voiceService.stop()
                 viewModel.readAloud(through: nil)
                 if musicManager.activeService == .appleMusic {
@@ -83,7 +111,7 @@ struct PracticeView: View {
 
     private func portraitLayout(geo: GeometryProxy) -> some View {
         VStack(spacing: 0) {
-            topBar
+            topBar(withSettings: false)
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
                 .padding(.bottom, 10)
@@ -93,7 +121,8 @@ struct PracticeView: View {
                 .padding(.bottom, 20)
 
             slidingPoseImage
-                .frame(height: geo.size.height * 0.47)
+                // Smaller while music has its bar below
+                .frame(height: geo.size.height * (musicManager.activeService == .none ? 0.45 : 0.36))
                 .padding(.horizontal, 20)
 
             textBlock
@@ -107,11 +136,15 @@ struct PracticeView: View {
                     showingMusicPicker = true
                 }
                 .padding(.horizontal)
-                .padding(.bottom, 4)
+                .padding(.bottom, 12)
             }
 
-            controlsRow
-                .padding(.bottom, 24)
+            controlsRow()
+                .padding(.bottom, 18)
+
+            settingsRow
+                .padding(.horizontal, 28)
+                .padding(.bottom, 16)
         }
         .contentShape(Rectangle())
         .gesture(swipeGesture)
@@ -127,7 +160,7 @@ struct PracticeView: View {
                 .frame(width: geo.size.width * 0.55)
 
             VStack(spacing: 0) {
-                topBar
+                topBar(withSettings: true)
                     .padding(.bottom, 8)
 
                 progressBar
@@ -146,7 +179,7 @@ struct PracticeView: View {
                     .padding(.bottom, 4)
                 }
 
-                controlsRow
+                landscapeControls
                     .padding(.bottom, 8)
             }
             .frame(width: geo.size.width * 0.45)
@@ -159,79 +192,163 @@ struct PracticeView: View {
 
     // MARK: - Top Bar
 
-    private var topBar: some View {
+    /// On a phone held upright the settings have a row of their own (settingsRow), so they aren't squeezed in here
+    private func topBar(withSettings: Bool) -> some View {
         HStack(spacing: 0) {
-            // Dismiss + auxiliary controls
             HStack(spacing: 14) {
                 Button { dismiss() } label: {
                     Text("Done")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(immersive ? Color.white : Color.primary.opacity(0.65))
                         .fixedSize()
+                        .padding(.vertical, 10)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
 
-                // One choice for what's said out loud, so sound and cues can't conflict
-                Menu {
-                    Picker("Voice", selection: Binding(get: { viewModel.voice }, set: { viewModel.setVoice($0) })) {
-                        ForEach(PracticeVoice.allCases, id: \.self) { voice in
-                            Label(voice.title, systemImage: voice.systemImage)
-                        }
-                    }
-                } label: {
-                    Image(systemName: viewModel.voice.systemImage)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                if withSettings {
+                    voiceMenu(roomy: immersive)
+                    timingMenu(roomy: immersive)
+                    musicButton(roomy: immersive)
+                    voiceCommandsButton(roomy: immersive)
                 }
-                .accessibilityLabel("Voice: \(viewModel.voice.title)")
-
-                // Only when a section has a time its poses could share
-                if viewModel.canChooseTiming {
-                    Menu {
-                        Picker("Timing", selection: Binding(get: { viewModel.timing }, set: { viewModel.setTiming($0) })) {
-                            ForEach(PracticeTiming.allCases, id: \.self) { timing in
-                                Label {
-                                    Text(timing.title)
-                                    Text(timing.detail)
-                                } icon: {
-                                    Image(systemName: timing.systemImage)
-                                }
-                            }
-                        }
-                    } label: {
-                        Image(systemName: viewModel.timing.systemImage)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    .accessibilityLabel("Timing: \(viewModel.timing.title)")
-                }
-
-                Button { showingMusicPicker = true } label: {
-                    Image(systemName: musicManager.activeService != .none ? "music.note.list" : "music.note")
-                        .font(.subheadline)
-                        .foregroundStyle(musicManager.activeService != .none ? Color.yogaPrimary : .secondary)
-                }
-
-                Button { Task { await toggleVoice() } } label: {
-                    // A person speaking rather than a microphone: commands are heard, not recorded
-                    Image(systemName: voiceEnabled ? "person.wave.2.fill" : "person.wave.2")
-                        .font(.subheadline)
-                        .foregroundStyle(voiceEnabled ? Color.yogaPrimary : .secondary)
-                }
-                .accessibilityLabel(voiceEnabled ? "Turn off voice commands" : "Turn on voice commands")
             }
+            .frame(maxWidth: withSettings ? nil : .infinity, alignment: .leading)
 
-            Spacer()
+            if withSettings { Spacer() }
 
             // Pose / section counter
             Text(counterText)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(immersive ? Color.white.opacity(0.85) : .secondary)
+                .fixedSize()
 
-            Spacer()
+            if withSettings { Spacer() }
 
             // Timer pill
             timerPill
+                .frame(maxWidth: withSettings ? nil : .infinity, alignment: .trailing)
         }
+    }
+
+    // MARK: - Settings
+
+    /// Under the play button on a phone held upright, with full screen in the corner, where video players have it
+    private var settingsRow: some View {
+        HStack(spacing: 0) {
+            voiceMenu(roomy: true)
+            Spacer(minLength: 0)
+            if viewModel.canChooseTiming {
+                timingMenu(roomy: true)
+                Spacer(minLength: 0)
+            }
+            musicButton(roomy: true)
+            Spacer(minLength: 0)
+            voiceCommandsButton(roomy: true)
+            Spacer(minLength: 0)
+            immersiveButton
+        }
+    }
+
+    /// On a phone on its side the settings stay at the top, and full screen is in the same corner
+    private var landscapeControls: some View {
+        HStack(spacing: 30) {
+            controlsRow(spacing: 36)
+            immersiveButton
+        }
+    }
+
+    /// One choice for what's said out loud, so sound and cues can't conflict
+    private func voiceMenu(roomy: Bool) -> some View {
+        Menu {
+            Picker("Voice", selection: Binding(get: { viewModel.voice }, set: { viewModel.setVoice($0) })) {
+                ForEach(PracticeVoice.allCases, id: \.self) { voice in
+                    Label(voice.title, systemImage: voice.systemImage)
+                }
+            }
+        } label: {
+            settingIcon(viewModel.voice.systemImage, roomy: roomy)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Voice: \(viewModel.voice.title)")
+    }
+
+    /// Only when a section has a time its poses could share
+    @ViewBuilder
+    private func timingMenu(roomy: Bool) -> some View {
+        if viewModel.canChooseTiming {
+            Menu {
+                Picker("Timing", selection: Binding(get: { viewModel.timing }, set: { viewModel.setTiming($0) })) {
+                    ForEach(PracticeTiming.allCases, id: \.self) { timing in
+                        Label {
+                            Text(timing.title)
+                            Text(timing.detail)
+                        } icon: {
+                            Image(systemName: timing.systemImage)
+                        }
+                    }
+                }
+            } label: {
+                settingIcon(viewModel.timing.systemImage, roomy: roomy)
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Timing: \(viewModel.timing.title)")
+        }
+    }
+
+    private func musicButton(roomy: Bool) -> some View {
+        let isOn = musicManager.activeService != .none
+        return Button { showingMusicPicker = true } label: {
+            settingIcon(isOn ? "music.note.list" : "music.note", isOn: isOn, roomy: roomy)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Music")
+    }
+
+    private func voiceCommandsButton(roomy: Bool) -> some View {
+        Button { Task { await toggleVoice() } } label: {
+            // A person speaking rather than a microphone: commands are heard, not recorded
+            settingIcon(voiceEnabled ? "person.wave.2.fill" : "person.wave.2", isOn: voiceEnabled, roomy: roomy)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(voiceEnabled ? "Turn off voice commands" : "Turn on voice commands")
+    }
+
+    /// Fills the screen with the pose, or goes back: the corners video players use, among the playing buttons rather
+    /// than on the photo, where it looked like a way to enlarge it
+    private var immersiveButton: some View {
+        Button { setImmersive(!immersive) } label: {
+            ScreenCorners(inward: immersive)
+                .stroke(Color.primary.opacity(0.75), style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+                .frame(width: 18, height: 18)
+                .frame(width: 46, height: 46)
+                .background(settingBackground, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(immersive ? "Exit full screen" : "Full screen")
+    }
+
+    @ViewBuilder
+    private func settingIcon(_ systemImage: String, isOn: Bool = false, roomy: Bool) -> some View {
+        if roomy {
+            Image(systemName: systemImage)
+                .font(.body.weight(.medium))
+                .foregroundStyle(isOn ? Color.yogaPrimary : Color.primary.opacity(0.75))
+                .frame(width: 46, height: 46)
+                .background(settingBackground, in: Circle())
+                .contentShape(Circle())
+        } else {
+            Image(systemName: systemImage)
+                .font(.subheadline)
+                .foregroundStyle(isOn ? Color.yogaPrimary : .secondary)
+        }
+    }
+
+    private var settingBackground: Color {
+        immersive ? .black.opacity(0.35) : Color(uiColor: .systemGray5)
     }
 
     private var counterText: String {
@@ -319,6 +436,218 @@ struct PracticeView: View {
             .clipShape(RoundedRectangle(cornerRadius: 24))
             .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
             .animation(.easeInOut(duration: 0.35), value: viewModel.currentIndex)
+        }
+    }
+
+    // MARK: - Full Screen
+
+    /// The whole photo fills the screen, with the pose's name and timer in the bottom corner. The other buttons fade
+    /// while practice plays, until the screen is tapped, as on the website
+    private func immersiveLayout(landscape: Bool) -> some View {
+        ZStack {
+            Color(red: 0.09, green: 0.125, blue: 0.106).ignoresSafeArea()
+
+            immersivePhoto
+                .ignoresSafeArea()
+
+            // Darker behind the words and buttons
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 130)
+                    .opacity(controlsHidden ? 0 : 1)
+                Spacer()
+                LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: landscape ? 150 : 340)
+                    .opacity(controlsHidden ? 0.75 : 1)
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+
+            VStack(spacing: 0) {
+                progressBar
+                    .padding(.horizontal, 20)
+                    .padding(.top, 4)
+
+                topBar(withSettings: landscape)
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .fadesWhenIdle(controlsHidden)
+
+                Spacer()
+
+                if landscape {
+                    HStack(alignment: .bottom, spacing: 20) {
+                        immersiveInfo
+                        Spacer(minLength: 0)
+                        VStack(spacing: 8) {
+                            immersiveMusic
+                            landscapeControls
+                        }
+                        .fadesWhenIdle(controlsHidden)
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 12)
+                } else {
+                    VStack(alignment: .leading, spacing: 18) {
+                        immersiveInfo
+                        VStack(spacing: 16) {
+                            immersiveMusic
+                            controlsRow()
+                                .frame(maxWidth: .infinity)
+                            settingsRow
+                                .padding(.horizontal, 8)
+                        }
+                        .fadesWhenIdle(controlsHidden)
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 16)
+                }
+            }
+        }
+        .environment(\.colorScheme, .dark)
+        .contentShape(Rectangle())
+        // A tap anywhere brings the buttons back; one where a faded button was doesn't press it
+        .simultaneousGesture(TapGesture().onEnded { showControls() })
+        .gesture(swipeGesture)
+        .transition(.opacity)
+    }
+
+    @ViewBuilder
+    private var immersivePhoto: some View {
+        GeometryReader { proxy in
+            ZStack {
+                if let pose = viewModel.currentPose, let url = URL(string: pose.imageURL), url.scheme?.hasPrefix("http") == true {
+                    // The photo again, blurred, behind the edges the whole photo leaves
+                    AsyncImage(url: url) { image in
+                        image
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: proxy.size.width + 80, height: proxy.size.height + 80)
+                            .blur(radius: 28)
+                            .overlay(Color.black.opacity(0.4))
+                    } placeholder: {
+                        Color.clear
+                    }
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+
+                    AsyncImage(url: url) { phase in
+                        switch phase {
+                        case .success(let image):
+                            image
+                                .resizable()
+                                .scaledToFit()
+                                .scaleEffect(x: viewModel.currentPoseEntry?.mirrored == true ? -1 : 1)
+                        case .empty:
+                            ProgressView().tint(.white)
+                        default:
+                            yogaFallbackIcon
+                        }
+                    }
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    // Upright, above the middle, clear of the name and buttons
+                    .offset(y: proxy.size.height > proxy.size.width ? -proxy.size.height * 0.1 : 0)
+                } else {
+                    poseImageContent(size: proxy.size)
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .clipped()
+            .id(viewModel.currentIndex)
+            .transition(.opacity)
+        }
+        .animation(.easeInOut(duration: 0.5), value: viewModel.currentIndex)
+    }
+
+    /// The pose's name and timer, which stay while the buttons fade
+    private var immersiveInfo: some View {
+        HStack(spacing: 14) {
+            immersiveTimer
+
+            VStack(alignment: .leading, spacing: 4) {
+                if let sanskrit = viewModel.currentPoseEntry?.displaySanskrit(for: viewModel.currentPose), !sanskrit.isEmpty {
+                    Text(sanskrit.uppercased())
+                        .font(.caption2)
+                        .kerning(2)
+                        .foregroundStyle(.white.opacity(0.8))
+                        .lineLimit(1)
+                }
+                Text(currentPoseName)
+                    .font(.system(size: 28, weight: .light, design: .serif))
+                    .foregroundStyle(.white)
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(2)
+                if let step = viewModel.currentStep, step.rounds > 1 || step.reps > 1 || step.side != nil {
+                    HStack(spacing: 6) {
+                        if step.rounds > 1 {
+                            repeatBadge("Round \(step.round) of \(step.rounds)", systemImage: "repeat")
+                        }
+                        if step.reps > 1 {
+                            repeatBadge("\(step.rep) of \(step.reps) times", systemImage: nil)
+                        }
+                        if let side = step.side {
+                            sideBadge(side)
+                        }
+                    }
+                }
+            }
+        }
+        .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
+    }
+
+    /// The pose's time, or in a section on one timer the section's; none in free flow
+    @ViewBuilder
+    private var immersiveTimer: some View {
+        let ring: (remaining: Int, total: Int)? = switch viewModel.currentTimingMode {
+        case .perPose: (viewModel.timeRemaining, viewModel.currentPoseTotalDuration)
+        case .sectionLevel: (viewModel.sectionTimeRemaining, viewModel.sectionTotalDuration)
+        case .flow: nil
+        }
+        if let ring, ring.total > 0 {
+            ZStack {
+                Circle()
+                    .fill(.black.opacity(0.45))
+                Circle()
+                    .stroke(.white.opacity(0.25), lineWidth: 5)
+                Circle()
+                    .trim(from: 0, to: Double(ring.total - ring.remaining) / Double(ring.total))
+                    .stroke(Color(red: 0.66, green: 0.83, blue: 0.71), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(.linear(duration: 0.5), value: ring.remaining)
+                Text(formatTime(ring.remaining))
+                    .font(.headline.monospacedDigit())
+                    .foregroundStyle(.white)
+            }
+            .frame(width: 76, height: 76)
+        }
+    }
+
+    @ViewBuilder
+    private var immersiveMusic: some View {
+        if musicManager.activeService != .none {
+            MiniMusicPlayerView(musicManager: musicManager) {
+                showingMusicPicker = true
+            }
+        }
+    }
+
+    private func setImmersive(_ on: Bool) {
+        withAnimation(.easeInOut(duration: 0.3)) { immersive = on }
+        // Nobody touches the phone while the photo fills the screen, so it stays on
+        UIApplication.shared.isIdleTimerDisabled = on
+        showControls()
+    }
+
+    /// Brings the buttons back, and fades them again after a few seconds while practice plays in full screen
+    private func showControls() {
+        fadeTask?.cancel()
+        if controlsHidden {
+            withAnimation(.easeInOut(duration: 0.3)) { controlsHidden = false }
+        }
+        guard immersive, viewModel.isPlaying else { return }
+        fadeTask = Task {
+            try? await Task.sleep(for: Self.fadeAfter)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.4)) { controlsHidden = true }
         }
     }
 
@@ -452,8 +781,8 @@ struct PracticeView: View {
 
     // MARK: - Controls
 
-    private var controlsRow: some View {
-        HStack(spacing: 52) {
+    private func controlsRow(spacing: CGFloat = 52) -> some View {
+        HStack(spacing: spacing) {
             Button {
                 goingForward = false
                 viewModel.previous()
@@ -614,6 +943,14 @@ struct PracticeView: View {
     }
 }
 
+private extension View {
+    /// Fades away, and takes no taps, while the full-screen photo is left alone
+    func fadesWhenIdle(_ hidden: Bool) -> some View {
+        opacity(hidden ? 0 : 1)
+            .allowsHitTesting(!hidden)
+    }
+}
+
 // MARK: - Voice Command Help Sheet
 
 private struct VoiceCommandHelpView: View {
@@ -724,4 +1061,24 @@ private struct VoiceCommandHelpView: View {
         ),
         poses: MockPoseData.poses
     )
+}
+
+/// Four corners of a screen, pointing out to fill it or in to go back, as on video players
+private struct ScreenCorners: Shape {
+    let inward: Bool
+
+    func path(in rect: CGRect) -> Path {
+        let arm = rect.width * (inward ? 0.3 : 0.34)
+        var path = Path()
+        for (x, y) in [(0.0, 0.0), (1, 0), (1, 1), (0, 1)] {
+            let corner = CGPoint(x: rect.minX + rect.width * x, y: rect.minY + rect.height * y)
+            // Toward the middle from this corner
+            let dx = x == 0 ? arm : -arm, dy = y == 0 ? arm : -arm
+            let bend = inward ? CGPoint(x: corner.x + dx, y: corner.y + dy) : corner
+            path.move(to: inward ? CGPoint(x: corner.x, y: bend.y) : CGPoint(x: corner.x + dx, y: corner.y))
+            path.addLine(to: bend)
+            path.addLine(to: inward ? CGPoint(x: bend.x, y: corner.y) : CGPoint(x: corner.x, y: corner.y + dy))
+        }
+        return path
+    }
 }
