@@ -106,12 +106,13 @@ actor SpeechClipService {
     }
 
     private func requestRecordingURLs(for phrases: [String]) async throws -> [URL?] {
-        guard let user = Auth.auth().currentUser else { throw SpeechClipError.notSignedIn }
-
         var request = URLRequest(url: Self.endpoint, timeoutInterval: 30)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer \(try await user.getIDToken())", forHTTPHeaderField: "Authorization")
+        // A guest watching a template's demo gets the same voice, out of the function's daily allowance for visitors
+        if let user = Auth.auth().currentUser {
+            request.setValue("Bearer \(try await user.getIDToken())", forHTTPHeaderField: "Authorization")
+        }
         // The function only answers this app, which keeps others from running up the voice bill
         if let appCheckToken = try? await AppCheck.appCheck().token(forcingRefresh: false) {
             request.setValue(appCheckToken.token, forHTTPHeaderField: "X-Firebase-AppCheck")
@@ -129,7 +130,6 @@ actor SpeechClipService {
 }
 
 nonisolated enum SpeechClipError: Error {
-    case notSignedIn
     case badResponse(Int, String)
 }
 
