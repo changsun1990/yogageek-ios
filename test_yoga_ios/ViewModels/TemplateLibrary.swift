@@ -5,6 +5,7 @@
 
 import Foundation
 import SwiftUI
+import FirebaseAnalytics
 import FirebaseAuth
 
 /// YogaGeek's templates, read once per launch, for the Templates tab and New Sequence's From Template.
@@ -69,6 +70,8 @@ class TemplateLibrary {
         // Still the same account once the answer comes
         if userId == user.uid {
             canEdit = isAdmin
+            // Admins aren't counted in Analytics, as on the website; the phone remembers this from then on
+            if isAdmin { Analytics.setAnalyticsCollectionEnabled(false) }
         }
     }
 

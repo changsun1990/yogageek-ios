@@ -6,6 +6,7 @@
 //
 
 import FacebookLogin
+import FirebaseAnalytics
 import FirebaseAppCheck
 import FirebaseAuth
 import FirebaseCore
@@ -24,6 +25,10 @@ struct test_yoga_iosApp: App {
         AppCheck.setAppCheckProviderFactory(DeviceCheckProviderFactory())
         #endif
         FirebaseApp.configure()
+        #if DEBUG
+        // Runs from Xcode aren't counted in Analytics
+        Analytics.setAnalyticsCollectionEnabled(false)
+        #endif
         Crashlytics.crashlytics().setCrashlyticsCollectionEnabled(true)
         SubscriptionService.shared.start()
         _authViewModel = State(initialValue: AuthViewModel())

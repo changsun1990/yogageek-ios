@@ -3,6 +3,7 @@
 //  test_yoga_ios
 //
 
+import FirebaseAnalytics
 import FirebaseFirestore
 import Foundation
 import StoreKit
@@ -86,6 +87,8 @@ class SubscriptionService {
             Task { @MainActor in
                 self?.hasWebSubscription = premium
                 self?.hasBetaAccess = premium && beta
+                // Testers aren't counted in Analytics, as on the website; the phone remembers this from then on
+                if beta { Analytics.setAnalyticsCollectionEnabled(false) }
             }
         }
     }
