@@ -48,19 +48,21 @@ const ADS_FEEDS = { "/website-signups.csv": signups.SIGNUP_CONVERSION, "/website
 const MAX_PHRASES = 20;
 const MAX_LENGTH = 500;
 
+// What the voice may record in a day for people who haven't signed in, in characters (about a dollar's worth), so a
+// template's demo always has the natural voice but nobody can run up the bill
+const VISITOR_CHARACTERS_A_DAY = 40000;
+
 /**
  * Turns practice phrases (pose names, teaching cues) into natural-voice MP3 recordings.
  * Each phrase is recorded once and kept in Storage under a hash of the voice and text,
  * so repeats (and the same phrase from other users) reuse the recording.
  * Returns a playable link per phrase, or null where recording failed.
+ * Someone who hasn't signed in, watching a template's demo, gets new recordings too, out of a daily allowance: all of
+ * a call's, or none once it's used up.
  */
 exports.synthesizeSpeech = onCall(
   { enforceAppCheck: true, maxInstances: 5, memory: "256MiB", timeoutSeconds: 60 },
   async (request) => {
-    if (!request.auth) {
-      throw new HttpsError("unauthenticated", "Sign in to use the practice voice.");
-    }
-
     const phrases = request.data?.texts;
     const valid = Array.isArray(phrases) &&
       phrases.length > 0 &&
@@ -71,7 +73,13 @@ exports.synthesizeSpeech = onCall(
     }
 
     const bucket = getStorage().bucket();
-    const results = await Promise.allSettled(phrases.map((text) => recordingURL(bucket, text.trim())));
+    const texts = phrases.map((text) => text.trim());
+    let create = true;
+    if (!request.auth) {
+      const missing = await Promise.all(texts.map(async (text) => ((await recordingFile(bucket, text).exists())[0] ? 0 : text.length)));
+      create = await spendVisitorCharacters(missing.reduce((sum, length) => sum + length, 0));
+    }
+    const results = await Promise.allSettled(texts.map((text) => recordingURL(bucket, text, create)));
     const urls = results.map((result, index) => {
       if (result.status === "fulfilled") return result.value;
       logger.error("Recording failed", { text: phrases[index], error: result.reason?.message });
@@ -223,9 +231,33 @@ function signedInAs(header, user, password) {
   return crypto.timingSafeEqual(digest(given), digest(`${user}:${password}`));
 }
 
-async function recordingURL(bucket, text) {
+/** Where the phrase's recording is kept in Storage, whether it's there yet or not */
+function recordingFile(bucket, text) {
   const key = crypto.createHash("sha256").update(`${VOICE}|${SPEAKING_RATE}|${text}`).digest("hex");
-  const file = bucket.file(`speech/${key}.mp3`);
+  return bucket.file(`speech/${key}.mp3`);
+}
+
+/** Takes `characters` from today's allowance for visitors' new recordings; false, taking nothing, once it's used up */
+async function spendVisitorCharacters(characters) {
+  if (!characters) return true;
+  const db = getFirestore();
+  const ref = db.doc("admin/visitorSpeech");
+  const day = new Date().toISOString().slice(0, 10);
+  return db.runTransaction(async (transaction) => {
+    const data = (await transaction.get(ref)).data();
+    const used = data?.day === day ? data.characters : 0;
+    if (used + characters > VISITOR_CHARACTERS_A_DAY) {
+      logger.warn("Visitors' recordings are used up for today", { day, used, asked: characters });
+      return false;
+    }
+    transaction.set(ref, { day, characters: used + characters });
+    return true;
+  });
+}
+
+/** The phrase's recording, made now if there isn't one yet and `create` allows it; null if not */
+async function recordingURL(bucket, text, create) {
+  const file = recordingFile(bucket, text);
 
   let token;
   const [exists] = await file.exists();
@@ -234,6 +266,7 @@ async function recordingURL(bucket, text) {
     token = metadata.metadata?.firebaseStorageDownloadTokens?.split(",")[0];
   }
 
+  if (!token && !create) return null;
   if (!token) {
     const [response] = await textToSpeech.synthesizeSpeech({
       input: { text },
