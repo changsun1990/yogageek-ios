@@ -205,7 +205,7 @@ struct TemplateEditorView: View {
             .background(Color.yogaCardBackground)
             .clipShape(RoundedRectangle(cornerRadius: 12))
 
-            Text("Until it's published, only YogaGeek's admins see it. The Templates tab groups templates by goal, shortest first, and its length filter shows 5, 10 and 15 minutes. Sections without a time of their own share the length by their number of poses.")
+            Text("Until it's published, only YogaGeek's admins see it. The Templates tab groups templates by goal, shortest first, and its length filter shows each length the templates come in. Sections without a time of their own share the length by their number of poses.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 4)

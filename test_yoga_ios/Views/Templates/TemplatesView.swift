@@ -23,8 +23,6 @@ struct TemplatesView: View {
     /// Each goal as a list rather than a shelf, to find one without swiping
     @AppStorage("templatesAsList") private var showsList = false
 
-    private static let lengths = [5, 10, 15]
-
     var body: some View {
         let posesById = Dictionary(poses.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
@@ -57,7 +55,7 @@ struct TemplatesView: View {
                             .tint(Color.yogaPrimary)
                         }
                     } else {
-                        ForEach(account.isSignedIn ? library.goals : library.goals.filter { $0 == SequenceTemplate.freeGoal }, id: \.self) { goal in
+                        ForEach(shownGoals, id: \.self) { goal in
                             let templates = library.templates.filter { $0.goal == goal && (minutes == nil || $0.minutes == minutes) }
                             if !templates.isEmpty {
                                 VStack(alignment: .leading, spacing: 12) {
@@ -113,11 +111,21 @@ struct TemplatesView: View {
         }
     }
 
+    /// Every goal for someone signed in; the free goal for a guest
+    private var shownGoals: [String] {
+        account.isSignedIn ? library.goals : library.goals.filter { $0 == SequenceTemplate.freeGoal }
+    }
+
+    /// Each length the templates shown come in, shortest first, as on the website
+    private var lengths: [Int] {
+        Set(library.templates.filter { shownGoals.contains($0.goal) }.map(\.minutes)).sorted()
+    }
+
     private var lengthChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 chip("Any length", isSelected: minutes == nil) { minutes = nil }
-                ForEach(Self.lengths, id: \.self) { length in
+                ForEach(lengths, id: \.self) { length in
                     chip("\(length) min", isSelected: minutes == length) { minutes = length }
                 }
             }
